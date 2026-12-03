@@ -72,7 +72,9 @@ test('a field nobody recognises is refused, not ignored', () => {
 });
 
 test('a missing field names itself', () => {
-  const { url, ...withoutUrl } = result();
+  // The underscore says the address is being dropped on purpose rather than
+  // read and forgotten, which is the difference the rule is asking about.
+  const { url: _url, ...withoutUrl } = result();
   assert.throws(() => parseAriadaCliResult(withoutUrl), /missing required field: url/u);
 });
 
@@ -172,7 +174,10 @@ test('an incident names the scan, the address and the counts', () => {
   assert.equal(payload.incident.impact_override, 'major');
   assert.equal(payload.incident.deliver_notifications, false);
   assert.match(payload.incident.body, /3 total \(1 critical, 0 serious, 0 moderate, 2 minor\)/u);
-  assert.match(payload.incident.body, /https:\/\/example\.org\//u);
+  // A substring check said as one: the body must contain this address. As a
+  // pattern it needed four escapes and read like a host check; `includes`
+  // accepts exactly the same strings and means what it reads as.
+  assert.ok(payload.incident.body.includes('https://example.org/'));
   assert.deepEqual(payload.incident.component_ids, ['comp456']);
 });
 
