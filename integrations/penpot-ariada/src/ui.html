@@ -30,6 +30,17 @@ const checks = document.querySelector('#checks');
 const output = document.querySelector('#html');
 document.querySelector('#export').addEventListener('click', () => parent.postMessage({ type: 'ariada-export-request' }, '*'));
 window.addEventListener('message', (event) => {
+  // WHERE THE MESSAGE CAME FROM. The handler used to accept any message: the
+  // parent window, a foreign frame, the page that opened us — all the same.
+  // Output goes through `textContent`, so no markup can be injected, but the
+  // displayed check result could be forged, and that result is the reason
+  // anyone reads this panel.
+  //
+  // The SENDER is checked, not the origin. An allow-list of origins would break
+  // two legitimate cases: the desktop app runs from a different origin than the
+  // website, and a self-hosted install runs from its own. The sender is the
+  // same in every case: the frame we were embedded in.
+  if (event.source !== parent) return;
   const data = event.data;
   if (!data || data.type !== 'ariada-export') return;
   summary.textContent = `${data.shapeCount} shapes exported. Run the generated HTML through @ariada-org/cli for canonical evidence.`;
