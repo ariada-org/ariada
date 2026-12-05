@@ -30,6 +30,9 @@
  *   - `__fg`     — foreground colour as `"rgb(R,G,B)"` or `"#RRGGBB"`
  *   - `__bg`     — background colour, same encoding
  *   - `__large`  — boolean (`true` if WCAG-large-text threshold applies)
+ *   - `__review` — boolean (`true` when the background is ambiguous — a
+ *                  background image or an overlapping layer; a failing ratio is
+ *                  then reported as needs-review at minor severity)
  *
  * Nodes without `__fg` / `__bg` data are skipped silently; this analyzer is
  * intentionally permissive so that snapshots from minimal adapters still run.
@@ -105,6 +108,8 @@ interface NodeWithContrast {
   bg: [number, number, number];
   large: boolean;
   text: string;
+  /** The adapter could not see what is behind the text (image, overlap). */
+  review: boolean;
 }
 
 function readContrastInputs(node: AXNode): NodeWithContrast | null {
@@ -112,10 +117,12 @@ function readContrastInputs(node: AXNode): NodeWithContrast | null {
   let fgStr: string | undefined;
   let bgStr: string | undefined;
   let large = false;
+  let review = false;
   for (const p of props) {
     if (p.name === '__fg' && typeof p.value.value === 'string') fgStr = p.value.value;
     else if (p.name === '__bg' && typeof p.value.value === 'string') bgStr = p.value.value;
     else if (p.name === '__large' && p.value.value === true) large = true;
+    else if (p.name === '__review' && p.value.value === true) review = true;
   }
   if (!fgStr || !bgStr) return null;
   const fg = parseColor(fgStr);
@@ -123,7 +130,7 @@ function readContrastInputs(node: AXNode): NodeWithContrast | null {
   if (!fg || !bg) return null;
   const text =
     typeof node.name?.value === 'string' ? node.name.value : '';
-  return { node, fg, bg, large, text };
+  return { node, fg, bg, large, text, review };
 }
 
 function findingFromNode(scanId: string, n: NodeWithContrast): Finding {
@@ -140,16 +147,21 @@ function findingFromNode(scanId: string, n: NodeWithContrast): Finding {
     scanId,
     domain: COLOR_CONTRAST_DOMAIN,
     ruleId: COLOR_CONTRAST_RULE_ID,
-    severity: 'serious',
+    // An undecided finding is a request to look, never a violation: it is
+    // flagged `needsReview` and kept at the lowest severity.
+    severity: n.review ? 'minor' : 'serious',
     element,
-    message: `Insufficient contrast ratio ${ratio.toFixed(2)}:1 (required ${threshold}:1${n.large ? ' for large text' : ''})`,
+    message: n.review
+      ? `Contrast could not be determined reliably (background image or overlapping content); against the plain background colour it is ${ratio.toFixed(2)}:1, required ${threshold}:1${n.large ? ' for large text' : ''}. Needs manual review.`
+      : `Insufficient contrast ratio ${ratio.toFixed(2)}:1 (required ${threshold}:1${n.large ? ' for large text' : ''})`,
     criterion: 'WCAG 2.2 §1.4.3 Contrast (Minimum)',
     wcagMapping: ['1.4.3'],
     regulatoryMapping: [
       { framework: 'WCAG', code: '1.4.3' },
       { framework: 'EN 301 549', code: '9.1.4.3' },
     ],
-    confidence: 0.95,
+    confidence: n.review ? 0.5 : 0.95,
+    ...(n.review ? { needsReview: true } : {}),
   };
 }
 

@@ -40,6 +40,129 @@ interface ComputedContrast {
   bg: string;
   large: boolean;
   text: string;
+  /**
+   * The background could not be established from the colour alone — a
+   * background image or an overlapping layer sits between the text and the
+   * opaque colour. A failing ratio here is a question, not a violation.
+   */
+  review: boolean;
+}
+
+/** What the page says about one element it can judge. */
+interface InPageMeasure {
+  fg: string;
+  bg: string;
+  large: boolean;
+  text: string;
+  review: boolean;
+}
+
+/**
+ * Measure elements inside the page. `null` for an element that is not judged at
+ * all: one nobody sees (display:none, visibility:hidden, opacity 0, zero size,
+ * inside [inert] or aria-hidden="true"), or one that carries no text of its own
+ * (a container whose text belongs to its children, which are measured in their
+ * own right). Both used to be reported, and both were false.
+ *
+ * Runs in the browser: it is serialised and cannot reach anything from this
+ * module, so every helper lives inside it. Both passes over a page share it so
+ * that the question and its answer are always judged the same way.
+ */
+function measureInPage(
+  arg: { mode: 'all'; selector: string } | { mode: 'list'; selectors: readonly string[] },
+): Array<InPageMeasure | null> {
+  const TRANSPARENT = 'rgba(0, 0, 0, 0)';
+  const isClear = (c: string): boolean => !c || c === TRANSPARENT || c === 'transparent';
+
+  function isSeen(el: Element): boolean {
+    if (el.closest('[inert], [aria-hidden="true"]')) return false;
+    const box = el.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return false;
+    const withCheck = el as Element & {
+      checkVisibility?: (o: { checkOpacity: boolean; checkVisibilityCSS: boolean }) => boolean;
+    };
+    if (typeof withCheck.checkVisibility === 'function') {
+      return withCheck.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+    }
+    for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+      const cs = window.getComputedStyle(cur);
+      if (cs.display === 'none' || cs.opacity === '0') return false;
+      if (cur === el && cs.visibility !== 'visible') return false;
+    }
+    return true;
+  }
+
+  function hasOwnText(el: Element): boolean {
+    return Array.from(el.childNodes).some(
+      (n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length > 0,
+    );
+  }
+
+  function paintsBackground(cs: CSSStyleDeclaration): boolean {
+    return !isClear(cs.backgroundColor) || (cs.backgroundImage !== '' && cs.backgroundImage !== 'none');
+  }
+
+  // Walk up to the first opaque background. Anything painted on the way that is
+  // not a plain colour makes the answer a guess.
+  function resolveBackground(el: Element): { bg: string; review: boolean } {
+    for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+      const cs = window.getComputedStyle(cur);
+      if (cs.backgroundImage !== '' && cs.backgroundImage !== 'none') {
+        return { bg: isClear(cs.backgroundColor) ? 'rgb(255, 255, 255)' : cs.backgroundColor, review: true };
+      }
+      for (const pseudo of ['::before', '::after']) {
+        const ps = window.getComputedStyle(cur, pseudo);
+        const generated = ps.content !== '' && ps.content !== 'none' && ps.content !== 'normal';
+        if (generated && (ps.position === 'absolute' || ps.position === 'fixed') && paintsBackground(ps)) {
+          return { bg: isClear(cs.backgroundColor) ? 'rgb(255, 255, 255)' : cs.backgroundColor, review: true };
+        }
+      }
+      if (!isClear(cs.backgroundColor)) return { bg: cs.backgroundColor, review: false };
+    }
+    return { bg: 'rgb(255, 255, 255)', review: false };
+  }
+
+  // A positioned layer with a background of its own, above the text's centre.
+  function isCovered(el: Element): boolean {
+    const box = el.getBoundingClientRect();
+    const stack = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    for (const other of stack) {
+      if (other === el) return false;
+      if (el.contains(other) || other.contains(el)) continue;
+      const cs = window.getComputedStyle(other);
+      const media = /^(IMG|VIDEO|CANVAS|SVG|PICTURE)$/i.test(other.tagName);
+      if (cs.position !== 'static' && (media || paintsBackground(cs))) return true;
+    }
+    return false;
+  }
+
+  function measure(el: Element): InPageMeasure | null {
+    if (!hasOwnText(el) || !isSeen(el)) return null;
+    const cs = window.getComputedStyle(el);
+    const sizePx = parseFloat(cs.fontSize || '16');
+    const weight = parseInt(cs.fontWeight || '400', 10);
+    const { bg, review } = resolveBackground(el);
+    return {
+      fg: cs.color,
+      bg,
+      large: sizePx >= 24 || (sizePx >= 18.66 && weight >= 700),
+      text: (el.textContent ?? '').trim().slice(0, 80),
+      review: review || isCovered(el),
+    };
+  }
+
+  if (arg.mode === 'all') return Array.from(document.querySelectorAll(arg.selector)).map(measure);
+
+  return arg.selectors.map((selector) => {
+    let matches: Element[];
+    try {
+      matches = Array.from(document.querySelectorAll(selector));
+    } catch {
+      return null;
+    }
+    // Exactly one, or the answer is about some other element as much as this.
+    return matches.length === 1 ? measure(matches[0]!) : null;
+  });
 }
 
 /**
@@ -64,36 +187,14 @@ async function readComputedContrast(page: Page): Promise<ComputedContrast[]> {
   );
   await Promise.all(handles.map((handle) => handle.dispose().catch(() => undefined)));
 
-  const styles = await page.evaluate((selector: string) => {
-    function effectiveBg(el: Element): string {
-      let cur: Element | null = el;
-      while (cur) {
-        const bg = window.getComputedStyle(cur).backgroundColor;
-        if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return bg;
-        cur = cur.parentElement;
-      }
-      return 'rgb(255, 255, 255)';
-    }
-
-    // Read in the same query order the handles above were taken in, so record
-    // and name line up by position.
-    return Array.from(document.querySelectorAll(selector)).map((el) => {
-      const cs = window.getComputedStyle(el);
-      const sizePx = parseFloat(cs.fontSize || '16');
-      const weight = parseInt(cs.fontWeight || '400', 10);
-      return {
-        fg: cs.color,
-        bg: effectiveBg(el),
-        large: sizePx >= 24 || (sizePx >= 18.66 && weight >= 700),
-        text: (el.textContent ?? '').trim().slice(0, 80),
-      };
-    });
-  }, CONTRAST_ELEMENTS);
+  // Read in the same query order the handles above were taken in, so record
+  // and name line up by position. A null is an element that is not judged.
+  const styles = await page.evaluate(measureInPage, { mode: 'all' as const, selector: CONTRAST_ELEMENTS });
 
   const out: ComputedContrast[] = [];
   for (const [i, style] of styles.entries()) {
     const selector = selectors[i];
-    if (selector) out.push({ selector, ...style });
+    if (selector && style) out.push({ selector, ...style });
   }
   return out;
 }
@@ -126,6 +227,7 @@ export async function enrichSnapshotWithComputedContrast(
         { name: '__fg', value: { type: 'string', value: hit.fg } },
         { name: '__bg', value: { type: 'string', value: hit.bg } },
         { name: '__large', value: { type: 'boolean', value: hit.large } },
+        ...(hit.review ? [{ name: '__review', value: { type: 'boolean' as const, value: true } }] : []),
       ],
     });
   }
@@ -154,48 +256,15 @@ export async function contrastForSelectors(
   const answers = new Map<string, { fg: string; bg: string; large: boolean }>();
   if (selectors.length === 0) return answers;
 
-  const raw = await page.evaluate((list: readonly string[]) => {
-    // The same walk up the ancestors appears in the pass above. It cannot be
-    // shared: the body of an evaluate is serialised and run inside the page,
-    // where nothing from this module exists, and the only ways to inject a
-    // function across that boundary build it from a string — which a page with
-    // a strict content policy refuses, on exactly the sites a scanner must not
-    // fail on.
-    // eslint-disable-next-line sonarjs/no-identical-functions
-    function effectiveBg(el: Element): string {
-      let cur: Element | null = el;
-      while (cur) {
-        const bg = window.getComputedStyle(cur).backgroundColor;
-        if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return bg;
-        cur = cur.parentElement;
-      }
-      return 'rgb(255, 255, 255)';
-    }
-    return list.map((selector) => {
-      let matches: Element[];
-      try {
-        matches = Array.from(document.querySelectorAll(selector));
-      } catch {
-        return { selector, ok: false as const };
-      }
-      // Exactly one, or the answer is about some other element as much as this.
-      if (matches.length !== 1) return { selector, ok: false as const };
-      const el = matches[0]!;
-      const cs = window.getComputedStyle(el);
-      const sizePx = parseFloat(cs.fontSize || '16');
-      const weight = parseInt(cs.fontWeight || '400', 10);
-      return {
-        selector,
-        ok: true as const,
-        fg: cs.color,
-        bg: effectiveBg(el),
-        large: sizePx >= 24 || (sizePx >= 18.66 && weight >= 700),
-      };
-    });
-  }, selectors);
+  const raw = await page.evaluate(measureInPage, { mode: 'list' as const, selectors });
 
-  for (const entry of raw) {
-    if (entry.ok) answers.set(entry.selector, { fg: entry.fg, bg: entry.bg, large: entry.large });
+  // An element whose background is a guess gives no answer: a question stays
+  // open rather than being closed on a colour that is not what the user sees.
+  for (const [i, entry] of raw.entries()) {
+    const selector = selectors[i];
+    if (selector !== undefined && entry && !entry.review) {
+      answers.set(selector, { fg: entry.fg, bg: entry.bg, large: entry.large });
+    }
   }
   return answers;
 }
