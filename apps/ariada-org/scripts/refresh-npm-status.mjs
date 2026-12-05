@@ -25,7 +25,7 @@ for (const d of readdirSync(packagesDir, { withFileTypes: true })) {
     /* no package.json */
   }
 }
-names.sort();
+names.sort((a, b) => a.localeCompare(b));
 
 async function lookup(name) {
   const url = "https://registry.npmjs.org/" + name.replace("/", "%2F");
