@@ -1,0 +1,228 @@
+---
+// SPDX-FileCopyrightText: 2026 Alexander Brichkin (Agonist Development AB)
+// SPDX-License-Identifier: EUPL-1.2
+//
+// ariada.org/install — open-source plugins and integrations, one row per
+// install channel, with an honest status for each.
+//
+// npm rows take their status from src/registry/npm-status.json (the npm registry
+// answer, refreshed with `pnpm --filter ariada-org refresh:npm`). Store rows
+// (Chrome Web Store, VS Code Marketplace, ...) cannot be read from a registry
+// at build time, so their status is kept here by hand and must be changed in
+// the same pull request that changes a listing.
+import Base from "../layouts/Base.astro";
+import npmStatusJson from "../registry/npm-status.json";
+
+const npm = npmStatusJson as { generatedAt: string; packages: Record<string, string | null> };
+
+type Status = "published" | "in review" | "coming";
+interface Row {
+  name: string;
+  what: string;
+  channel: string;
+  /** Link to the listing, or to the source while there is no listing. */
+  href: string;
+  linkLabel: string;
+  status: Status;
+  version?: string | null;
+  note?: string;
+}
+
+const REPO = "https://github.com/ariada-org/ariada/tree/main/packages";
+
+function npmRow(pkg: string, dir: string, name: string, what: string, note?: string): Row {
+  const version = npm.packages[pkg] ?? null;
+  return {
+    name,
+    what,
+    channel: "npm",
+    href: `https://www.npmjs.com/package/${pkg}`,
+    linkLabel: pkg,
+    status: version ? "published" : "coming",
+    version,
+    note: note ?? (version ? undefined : `Source: ${REPO}/${dir}`),
+  };
+}
+
+const rows: Row[] = [
+  npmRow("@ariada-org/wcag-rules-extended", "wcag-rules-extended", "Rule pack", "31 EAA-aligned rules for axe-core."),
+  {
+    name: "Browser extension",
+    what: "Side-panel scanner for the active tab (Chrome, Manifest V3).",
+    channel: "Chrome Web Store",
+    href: `${REPO}/ariada-extension`,
+    linkLabel: "source on GitHub",
+    status: "in review",
+    note: "The store listing is in review; its link is added here once it is public.",
+  },
+  {
+    name: "VS Code extension",
+    what: "Accessibility findings inline in HTML, JSX, TSX and Vue files.",
+    channel: "VS Code Marketplace and Open VSX",
+    href: `${REPO}/vscode-extension`,
+    linkLabel: "source on GitHub",
+    status: "coming",
+  },
+  {
+    name: "JetBrains plugin",
+    what: "The same findings in IntelliJ-based IDEs.",
+    channel: "JetBrains Marketplace",
+    href: `${REPO}/ariada-jetbrains-plugin`,
+    linkLabel: "source on GitHub",
+    status: "coming",
+  },
+  {
+    name: "EAA audit workflow",
+    what: "Reusable GitHub Actions workflow: scan, statement, evidence.",
+    channel: "GitHub, by tag",
+    href: "https://github.com/ariada-org/ariada/blob/v0.1.0-rc.1/.github/workflows/eaa-audit.yml",
+    linkLabel: "eaa-audit.yml @ v0.1.0-rc.1",
+    status: "published",
+    note: "Usable today with the pre-release tag v0.1.0-rc.1; a stable v1 tag does not exist yet.",
+  },
+  {
+    name: "Differential gate action",
+    what: "Composite GitHub Action for the differential accessibility gate.",
+    channel: "GitHub Marketplace",
+    href: `${REPO}/ariada-diff-action`,
+    linkLabel: "source on GitHub",
+    status: "coming",
+    note: "The npm package is published; the Marketplace listing is not.",
+  },
+  npmRow("@ariada-org/diff-action", "ariada-diff-action", "Differential gate action", "Same action, as an npm package."),
+  npmRow("@ariada-org/mcp-server", "ariada-mcp-server", "MCP server", "Model Context Protocol server for AI coding assistants."),
+  {
+    name: "MCP server",
+    what: "Model Context Protocol server for AI coding assistants.",
+    channel: "Official MCP registry",
+    href: "https://registry.modelcontextprotocol.io",
+    linkLabel: "registry.modelcontextprotocol.io",
+    status: "coming",
+  },
+  npmRow("@ariada-org/storybook-addon", "storybook-addon", "Storybook addon", "Scan stories while you build components."),
+  npmRow("@ariada-org/figma-plugin", "figma-plugin", "Figma plugin", "Check designs against the same rules (npm package)."),
+  {
+    name: "Figma plugin",
+    what: "Check designs against the same rules.",
+    channel: "Figma Community",
+    href: `${REPO}/figma-plugin`,
+    linkLabel: "source on GitHub",
+    status: "coming",
+  },
+];
+
+const counts = {
+  published: rows.filter((r) => r.status === "published").length,
+  review: rows.filter((r) => r.status === "in review").length,
+  coming: rows.filter((r) => r.status === "coming").length,
+};
+---
+
+<Base
+  title="Install — ariada.org"
+  description="Open-source Ariada plugins and integrations: where each one can be installed today (npm, GitHub), which is in store review, and which is still coming."
+>
+  <section>
+    <h1>Install</h1>
+    <p class="lede">
+      Every open-source plugin and integration, one row per install channel.
+      {counts.published} channels are live, {counts.review} is in store review,
+      {counts.coming} are coming. All of them are free and under
+      <a href="/licenses">open-source licenses</a>.
+    </p>
+    <p class="muted">
+      npm rows are generated from the npm registry (checked {npm.generatedAt}).
+      Store rows are updated by hand when a listing changes. Statuses:
+      <span class="status status-shipped">published</span> installable now,
+      <span class="status status-inflight">in review</span> submitted to the store,
+      <span class="status status-inflight">coming</span> not yet submitted.
+    </p>
+  </section>
+
+  <section aria-labelledby="install-heading">
+    <h2 id="install-heading" class="sr-only">Plugins and integrations</h2>
+    <div class="table-scroll">
+      <table class="stack">
+        <caption class="sr-only">Open-source plugins and integrations with their install channel and status.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Integration</th>
+            <th scope="col">Channel</th>
+            <th scope="col">Status</th>
+            <th scope="col">Link</th>
+            <th scope="col">Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            rows.map((row) => (
+              <tr>
+                <td data-label="Integration"><strong>{row.name}</strong><br /><span class="muted">{row.what}</span></td>
+                <td data-label="Channel">{row.channel}</td>
+                <td data-label="Status">
+                  <span class={`status status-${row.status === "published" ? "shipped" : "inflight"}`}>{row.status}</span>
+                  {row.version ? <><br /><span class="muted">v{row.version}</span></> : null}
+                </td>
+                <td data-label="Link"><a href={row.href} rel="external">{row.linkLabel}</a></td>
+                <td data-label="Notes">{row.note ?? "—"}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="more-heading">
+    <h2 id="more-heading">More</h2>
+    <ul>
+      <li><a href="/packages">Packages</a> &mdash; every open-source npm package, with its registry status</li>
+      <li><a href="/modules">Modules</a> &mdash; delivery status and evidence for every module</li>
+      <li><a href="https://wiki.ariada.org" rel="external">Documentation</a> &mdash; the open-source wiki</li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .lede {
+    font-size: 1.05rem;
+    line-height: 1.7;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    margin: 0.5rem 0 1rem;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.9rem;
+  }
+
+  th,
+  td {
+    border-bottom: 1px solid var(--border);
+    padding: 0.5rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    font-weight: 600;
+    color: var(--fg);
+    background: var(--bg-elevated);
+  }
+</style>

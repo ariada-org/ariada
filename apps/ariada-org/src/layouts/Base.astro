@@ -57,11 +57,13 @@ function current(href: string): "page" | undefined {
         <a href="/" class="brand">ariada.org</a>
         <nav aria-label="Primary">
           <a href="/" aria-current={current("/")}>Home</a>
+          <a href="/install" aria-current={current("/install")}>Install</a>
           <a href="/packages" aria-current={current("/packages")}>Packages</a>
           <a href="/pipeline" aria-current={current("/pipeline")}>Pipeline</a>
           <a href="/modules" aria-current={current("/modules")}>Modules</a>
           <a href="/about" aria-current={current("/about")}>About</a>
           <a href="/accessibility" aria-current={current("/accessibility")}>Accessibility</a>
+          <a href="https://wiki.ariada.org" rel="external">Docs</a>
         </nav>
       </div>
     </header>
