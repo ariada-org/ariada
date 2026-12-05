@@ -1,6 +1,6 @@
 {
   "name": "@ariada-org/ariada-extension",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "private": true,
   "description": "Chrome (Manifest V3) side-panel extension that scans the active tab against multiple compliance domains in one shared DOM pass, with user-pluggable domain modules.",
   "license": "EUPL-1.2",

@@ -255,6 +255,7 @@ input[type='text'] {
 /* Horizontal scroll wrapper — prevents overflow at narrow widths (≥WCAG 1.4.10) */
 .report-grid-wrapper {
   overflow-x: auto;
+  container-type: inline-size;
   /* CSS scroll-shadow affordance for keyboard and mouse users */
   background:
     /* Left shadow */
@@ -299,8 +300,9 @@ input[type='text'] {
 .report-grid tbody th[scope='row'] {
   background: var(--surface);
   font-weight: 600;
+  min-width: 5.5rem;
   max-width: 10rem;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 /* Clear / findings cell colour bands — never colour alone (text label always present) */
@@ -332,6 +334,15 @@ input[type='text'] {
 .report-grid tfoot .interactions {
   background: var(--surface);
   font-size: 0.75rem;
+}
+
+/* The footer spans every column, so on a narrow panel it would run off the right
+   edge of the visible area. Keep its text pinned to the visible width instead. */
+.report-grid tfoot .interactions > * {
+  position: sticky;
+  left: 0;
+  width: calc(100cqw - 1.5rem);
+  box-sizing: border-box;
 }
 
 .report-grid tfoot ul {
@@ -716,7 +727,7 @@ details[open] summary.findings-summary::before {
     Menlo,
     monospace;
   color: var(--muted);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 /* Blocks header with the master "Lines" switch */
