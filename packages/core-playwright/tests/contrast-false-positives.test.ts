@@ -1,0 +1,99 @@
+// SPDX-FileCopyrightText: 2026 Alexander Brichkin (Agonist Development AB)
+// SPDX-License-Identifier: EUPL-1.2
+//
+// Real Chromium, real computed styles. Every element below is one that the
+// contrast pass used to report as a serious violation when it was not one:
+// text the user never sees, text whose background the pass cannot see, and
+// containers that carry no text of their own. A genuine failure sits among them
+// and must still be the only serious finding.
+
+import { COLOR_CONTRAST_RULE_ID } from '@ariada-org/core-engine';
+import { chromium, type Browser, type Page } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { captureSnapshot } from '../src/snapshot.js';
+
+const FALSE_POSITIVES = `
+<style>
+  body { background: #fff; color: #000; font: 16px/1.5 sans-serif; }
+  .pseudo::before { content: "\\201C"; color: #fff; position: absolute; }
+  .pseudo::after { content: ""; }
+  .hero { background-image: linear-gradient(#000, #000); padding: 8px; }
+  .hero p { color: #fff; }
+  .overlay-host { position: relative; padding: 8px; }
+  .overlay-host::before { content: ""; position: absolute; inset: 0; background: #000; }
+  .overlay-host p { position: relative; color: #fff; }
+  .covered { position: relative; }
+  .cover { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
+</style>
+<p class="pseudo">Text with decorative pseudo content</p>
+<div class="hero"><p id="over-image">White text over a dark background image</p></div>
+<div class="overlay-host"><p id="over-pseudo">White text over a dark pseudo-element</p></div>
+<div class="covered"><p id="under-overlap" style="color:#fff">White text under a dark positioned layer</p><div class="cover"></div></div>
+<p id="display-none" style="display:none;color:#fff">hidden by display</p>
+<p id="vis-hidden" style="visibility:hidden;color:#fff">hidden by visibility</p>
+<p id="opacity-zero" style="opacity:0;color:#fff">hidden by opacity</p>
+<p id="zero-size" style="width:0;height:0;overflow:hidden;color:#fff">zero size</p>
+<div inert><p id="in-inert" style="color:#fff">inside inert</p></div>
+<div aria-hidden="true"><p id="in-aria-hidden" style="color:#fff">inside aria-hidden</p></div>
+<ul><li id="textless" style="color:#fff"><a href="#" style="color:#000">link carries the text</a></li></ul>
+`;
+
+const GENUINE = `<p id="genuine" style="color:#999;background:#fff">Genuinely low contrast text</p>`;
+
+let browser: Browser;
+let page: Page;
+
+beforeAll(async () => {
+  browser = await chromium.launch({ headless: true });
+  page = await browser.newPage();
+});
+afterAll(async () => {
+  await browser.close();
+});
+
+async function contrastFindings(html: string) {
+  await page.setContent(`<!doctype html><html lang="en"><head><title>t</title></head><body>${html}</body></html>`);
+  const snap = await captureSnapshot(page, { scanId: 's', url: 'about:blank', screenshot: false });
+  return (snap.axeFindings ?? []).filter((f) => f.ruleId === COLOR_CONTRAST_RULE_ID);
+}
+
+describe('contrast pass: no false serious findings', () => {
+  it('reports nothing serious for hidden, inert, text-less and background-ambiguous elements', async () => {
+    const findings = await contrastFindings(FALSE_POSITIVES);
+    const serious = findings.filter((f) => f.severity === 'serious' || f.severity === 'critical');
+    expect(serious.map((f) => f.element.name)).toEqual([]);
+  });
+
+  it('never reports hidden, inert or text-less elements at all', async () => {
+    const findings = await contrastFindings(FALSE_POSITIVES);
+    const names = findings.map((f) => f.element.name ?? '');
+    for (const n of ['hidden by', 'zero size', 'inside inert', 'inside aria-hidden', 'link carries the text']) {
+      expect(names.filter((x) => x.includes(n))).toEqual([]);
+    }
+  });
+
+  it('turns text over a background image or overlapping layer into a needs-review finding', async () => {
+    const findings = await contrastFindings(FALSE_POSITIVES);
+    const review = findings.filter((f) => f.needsReview === true);
+    const names = review.map((f) => f.element.name ?? '');
+    for (const n of ['over a dark background image', 'dark pseudo-element', 'under a dark positioned layer']) {
+      expect(names.some((x) => x.includes(n))).toBe(true);
+    }
+    for (const f of review) expect(f.severity).toBe('minor');
+  });
+
+  it('still reports genuinely low contrast text as exactly one serious finding', async () => {
+    const findings = await contrastFindings(GENUINE);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.severity).toBe('serious');
+    expect(findings[0]?.needsReview ?? false).toBe(false);
+  });
+
+  it('still reports the genuine failure when it sits among the false positives', async () => {
+    const findings = await contrastFindings(FALSE_POSITIVES + GENUINE);
+    const serious = findings.filter((f) => f.severity === 'serious');
+    expect(serious).toHaveLength(1);
+    expect(serious[0]?.element.name).toContain('Genuinely low contrast');
+  });
+});

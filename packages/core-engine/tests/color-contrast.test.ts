@@ -166,3 +166,29 @@ describe('colorContrastAnalyzer', () => {
     expect(findings[0]?.scanId).toBe('scan-xyz');
   });
 });
+
+describe('colorContrastAnalyzer — ambiguous background', () => {
+  it('reports a failing ratio as needs-review at minor severity when the adapter flags the background as ambiguous', async () => {
+    const node = makeNode('n1', '#ffffff', '#ffffff', 'over an image');
+    node.properties!.push({ name: '__review', value: { type: 'boolean', value: true } });
+    const findings = await colorContrastAnalyzer.analyze(makeContext(makeSnapshot([node])));
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.needsReview).toBe(true);
+    expect(findings[0]?.severity).toBe('minor');
+    expect(findings[0]?.confidence).toBe(0.5);
+  });
+
+  it('reports nothing for an ambiguous background when the plain-colour ratio passes', async () => {
+    const node = makeNode('n1', '#000000', '#ffffff', 'ok');
+    node.properties!.push({ name: '__review', value: { type: 'boolean', value: true } });
+    expect(await colorContrastAnalyzer.analyze(makeContext(makeSnapshot([node])))).toHaveLength(0);
+  });
+
+  it('keeps a plain failing ratio serious and definite', async () => {
+    const findings = await colorContrastAnalyzer.analyze(
+      makeContext(makeSnapshot([makeNode('n1', '#999999', '#ffffff', 'low')])),
+    );
+    expect(findings[0]?.severity).toBe('serious');
+    expect(findings[0]?.needsReview).toBeUndefined();
+  });
+});
