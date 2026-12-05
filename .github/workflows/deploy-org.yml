@@ -1,0 +1,58 @@
+# Deploy the ariada.org landing (Astro static + Pages Functions middleware) to
+# Cloudflare Pages project `ariada-org` (ariada.org, www.ariada.org).
+# Mirrors deploy-console.yml. Until this workflow existed, ariada.org was
+# deployed by hand with wrangler.
+#
+# Secrets (repository secrets of this repo, never printed):
+#   CLOUDFLARE_API_TOKEN  — API token scoped to Account → Cloudflare Pages: Edit
+#   CLOUDFLARE_ACCOUNT_ID — the Cloudflare account id
+name: Deploy ariada.org
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/ariada-org/**'
+      - 'packages/core-engine/**'
+      - '.github/workflows/deploy-org.yml'
+  workflow_dispatch:
+
+# The run only reads the tree; the deployment authenticates with its own token.
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-org-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 9
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile --filter "ariada-org..."
+      - name: Build (ariada-org and the workspace packages it imports)
+        run: pnpm --filter "ariada-org..." build
+      # The OSS site must never carry commercial product names (CLAUDE.md
+      # open-core boundary). Fail before anything is published.
+      - name: Commercial-term guard on the built site
+        run: |
+          if grep -rIil -E 'dracula|blamer|clamper|reverter|ariada\.ai|governancer' apps/ariada-org/dist; then
+            echo "::error::commercial term found in the built ariada.org site"
+            exit 1
+          fi
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/ariada-org
+          command: pages deploy dist --project-name=ariada-org --branch=main
