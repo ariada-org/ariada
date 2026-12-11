@@ -36,6 +36,9 @@ const FALSE_POSITIVES = `
 <p id="zero-size" style="width:0;height:0;overflow:hidden;color:#fff">zero size</p>
 <div inert><p id="in-inert" style="color:#fff">inside inert</p></div>
 <div aria-hidden="true"><p id="in-aria-hidden" style="color:#fff">inside aria-hidden</p></div>
+<button id="disabled-btn" disabled style="color:#ccc;background:#fff">disabled button text</button>
+<fieldset disabled><legend style="color:#ccc">disabled group legend</legend><button style="color:#ccc;background:#fff">inside disabled fieldset</button></fieldset>
+<span aria-disabled="true" style="color:#ccc">aria-disabled text</span>
 <ul><li id="textless" style="color:#fff"><a href="#" style="color:#000">link carries the text</a></li></ul>
 `;
 
@@ -68,7 +71,7 @@ describe('contrast pass: no false serious findings', () => {
   it('never reports hidden, inert or text-less elements at all', async () => {
     const findings = await contrastFindings(FALSE_POSITIVES);
     const names = findings.map((f) => f.element.name ?? '');
-    for (const n of ['hidden by', 'zero size', 'inside inert', 'inside aria-hidden', 'link carries the text']) {
+    for (const n of ['hidden by', 'zero size', 'inside inert', 'inside aria-hidden', 'link carries the text', 'disabled button text', 'inside disabled fieldset', 'aria-disabled text']) {
       expect(names.filter((x) => x.includes(n))).toEqual([]);
     }
   });

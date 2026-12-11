@@ -60,7 +60,8 @@ interface InPageMeasure {
 /**
  * Measure elements inside the page. `null` for an element that is not judged at
  * all: one nobody sees (display:none, visibility:hidden, opacity 0, zero size,
- * inside [inert] or aria-hidden="true"), or one that carries no text of its own
+ * inside [inert] or aria-hidden="true", or an inactive control: disabled or
+ * aria-disabled, which WCAG 1.4.3 exempts), or one that carries no text of its own
  * (a container whose text belongs to its children, which are measured in their
  * own right). Both used to be reported, and both were false.
  *
@@ -136,8 +137,13 @@ function measureInPage(
     return false;
   }
 
+  // WCAG 1.4.3 exempts text in an inactive user-interface component.
+  function isInactive(el: Element): boolean {
+    return el.matches(':disabled, [aria-disabled="true"]') || el.closest('fieldset:disabled, [aria-disabled="true"]') !== null;
+  }
+
   function measure(el: Element): InPageMeasure | null {
-    if (!hasOwnText(el) || !isSeen(el)) return null;
+    if (!hasOwnText(el) || !isSeen(el) || isInactive(el)) return null;
     const cs = window.getComputedStyle(el);
     const sizePx = parseFloat(cs.fontSize || '16');
     const weight = parseInt(cs.fontWeight || '400', 10);

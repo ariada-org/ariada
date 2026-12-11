@@ -404,6 +404,81 @@ describe('ariada/ebooks/reading-content-has-lang', () => {
   });
 });
 
+describe('ariada/ebooks/reading-content-has-lang inheritance', () => {
+  const ids = async (html: string) => (await runDomain(makeSnap(html))).map((f) => f.ruleId);
+  it('does not fire for an article under <html lang>', async () => {
+    expect(await ids('<html lang="sv"><body><main><article><p>Text</p></article></main></body></html>')).not.toContain('ariada/ebooks/reading-content-has-lang');
+  });
+  it('fires for an article when no ancestor declares a language', async () => {
+    expect(await ids('<html><body><article><p>Text</p></article></body></html>')).toContain('ariada/ebooks/reading-content-has-lang');
+  });
+  it('fires for an article with an explicitly empty lang', async () => {
+    expect(await ids('<html lang="sv"><body><article lang=""><p>Text</p></article></body></html>')).toContain('ariada/ebooks/reading-content-has-lang');
+  });
+});
+
+describe('ariada/statement/page-link-from-footer link recognition', () => {
+  const ids = async (html: string) => (await runDomain(makeSnap(html))).map((f) => f.ruleId);
+  const page = (link: string) => `<html lang="sv"><body><main><h1>Start</h1></main><footer>${link}</footer></body></html>`;
+  it('accepts a statement link found by its visible text under an opaque address', async () => {
+    expect(await ids(page('<a href="/link/cda03446.aspx">Tillgänglighetsredogörelse</a>'))).not.toContain('ariada/statement/page-link-from-footer');
+  });
+  it('accepts a statement link found by its address', async () => {
+    expect(await ids(page('<a href="/om/tillganglighet">Om webbplatsen</a>'))).not.toContain('ariada/statement/page-link-from-footer');
+  });
+  it('fires when no link points to or names an accessibility statement', async () => {
+    expect(await ids(page('<a href="/kontakt">Kontakt</a>'))).toContain('ariada/statement/page-link-from-footer');
+  });
+});
+
+describe('ariada/banking/locale-fallback language detection', () => {
+  const ids = async (p: string) => (await runDomain(makeSnap(`<html lang="sv"><body><main><p>${p}</p></main></body></html>`))).map((f) => f.ruleId);
+  it('does not treat a long Swedish paragraph without a, o diaeresis letters as foreign', async () => {
+    const sv = 'Kommunen erbjuder service till alla invanare och besokare, och vi arbetar varje dag for att information och tjanster ska vara latta att hitta och anvanda for alla som bor har.';
+    expect(await ids(sv)).not.toContain('ariada/banking/locale-fallback');
+  });
+  it('still flags an English paragraph on a Swedish page', async () => {
+    const en = 'This section is available in English for our international customers, and you will need to provide your details when you are abroad.';
+    expect(await ids(en)).toContain('ariada/banking/locale-fallback');
+  });
+});
+
+describe('ariada/statement/skip-link-from-every-page recognition', () => {
+  const ids = async (links: string) => (await runDomain(makeSnap(`<html lang="sv"><body>${links}<nav><a href="/a">A</a></nav><main><h1>Start</h1></main></body></html>`))).map((f) => f.ruleId);
+  it('accepts "Till innehållet" as a skip link', async () => {
+    expect(await ids('<a href="#content">Till innehållet</a>')).not.toContain('ariada/statement/skip-link-from-every-page');
+  });
+  it('accepts "Hoppa till innehåll"', async () => {
+    expect(await ids('<a class="skip" href="#main">Hoppa till innehåll</a>')).not.toContain('ariada/statement/skip-link-from-every-page');
+  });
+  it('fires when there is no in-page anchor at the start', async () => {
+    expect(await ids('<a href="/hem">Hem</a>')).toContain('ariada/statement/skip-link-from-every-page');
+  });
+});
+
+describe('ariada/checkout/error-identification scope', () => {
+  const ids = async (body: string) => (await runDomain(makeSnap(`<html lang="sv"><body>${body}</body></html>`))).map((f) => f.ruleId);
+  it('does not fire for an error-class element outside a checkout form', async () => {
+    expect(await ids('<form class="contact"><span class="form-error-message">Obligatoriskt</span></form>')).not.toContain('ariada/checkout/error-identification');
+  });
+  it('fires for the same element inside a checkout form', async () => {
+    expect(await ids('<form class="checkout-form"><span class="form-error-message">Obligatoriskt</span></form>')).toContain('ariada/checkout/error-identification');
+  });
+});
+
+describe('ariada/parsing/duplicate-id', () => {
+  const ids = async (body: string) => (await runDomain(makeSnap(`<html lang="sv"><body>${body}</body></html>`))).map((f) => f.ruleId);
+  it('fires when two elements share an id', async () => {
+    expect(await ids('<div id="a"></div><p id="a"></p>')).toContain('ariada/parsing/duplicate-id');
+  });
+  it('does not fire for unique ids', async () => {
+    expect(await ids('<div id="a"></div><p id="b"></p>')).not.toContain('ariada/parsing/duplicate-id');
+  });
+  it('ignores ids inside script, style and template', async () => {
+    expect(await ids('<div id="a"></div><script>var s = \'<p id="a"></p>\';</script><template><i id="a"></i></template>')).not.toContain('ariada/parsing/duplicate-id');
+  });
+});
+
 describe('ariada/ebooks/text-spacing-overridable', () => {
   it('fixture produces at least one finding for this rule', async () => {
     const byRule = await fixtureFindings('ariada-ebooks-text-spacing-overridable');
