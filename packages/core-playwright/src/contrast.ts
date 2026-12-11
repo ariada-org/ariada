@@ -32,7 +32,7 @@ import {
   type Finding,
   type UnifiedSnapshot,
 } from '@ariada-org/core-engine';
-import type { Page } from 'playwright';
+import type { ElementHandle, Page } from 'playwright';
 
 interface ComputedContrast {
   selector: string;
@@ -171,6 +171,114 @@ function measureInPage(
   });
 }
 
+/** How many undecided elements per page are settled by looking at the pixels. */
+const PIXEL_BUDGET = 80;
+
+/** Hides the text of the element under test so only what is behind it is rendered. */
+const PROBE_CSS =
+  '[data-ariada-probe], [data-ariada-probe] * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; text-decoration: none !important; caret-color: transparent !important; }';
+
+/** What the rendered pixels behind a piece of text say about its contrast. */
+export interface PixelVerdict {
+  /** pass: even the worst of the background pixels clears the threshold. fail: even the best does not. */
+  status: 'pass' | 'fail' | 'mixed';
+  /** A representative background colour for the verdict (the worst for pass, the median for fail). */
+  bg: string;
+}
+
+/**
+ * Settle an element whose background the computed styles cannot name (an image,
+ * a gradient, an overlapping layer) by looking at it: render it with its text
+ * made transparent, and measure the contrast of the real text colour against
+ * the pixels that were behind the text.
+ *
+ * `pass` and `fail` are decisions; `mixed` (some background pixels pass and
+ * some fail, so a human has to judge) and any error return a non-decision, and
+ * the finding stays a question. Never throws.
+ */
+export async function pixelVerdict(
+  page: Page,
+  handle: ElementHandle<Element>,
+  fg: string,
+  large: boolean,
+): Promise<PixelVerdict | null> {
+  const fgRgb = parseColor(fg);
+  if (fgRgb === null) return null;
+  const threshold = large ? LARGE_TEXT_RATIO : NORMAL_TEXT_RATIO;
+  try {
+    const clip = await handle.evaluate((el) => {
+      el.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const box = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
+      for (const node of Array.from(el.childNodes)) {
+        if (node.nodeType !== Node.TEXT_NODE || (node.textContent ?? '').trim() === '') continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const r of Array.from(range.getClientRects())) {
+          if (r.width < 1 || r.height < 1) continue;
+          box.l = Math.min(box.l, r.left);
+          box.t = Math.min(box.t, r.top);
+          box.r = Math.max(box.r, r.right);
+          box.b = Math.max(box.b, r.bottom);
+        }
+      }
+      if (!Number.isFinite(box.l)) return null;
+      const x = Math.max(0, box.l);
+      const y = Math.max(0, box.t);
+      return { x, y, width: Math.min(box.r - x, 600), height: Math.min(box.b - y, 160) };
+    });
+    if (clip === null || clip.width < 2 || clip.height < 2) return null;
+
+    await page.evaluate((css) => {
+      if (document.getElementById('ariada-probe-style') === null) {
+        const style = document.createElement('style');
+        style.id = 'ariada-probe-style';
+        style.textContent = css;
+        document.head.append(style);
+      }
+    }, PROBE_CSS);
+    await handle.evaluate((el) => el.setAttribute('data-ariada-probe', ''));
+    let png: Buffer;
+    try {
+      png = await page.screenshot({ clip, animations: 'disabled', timeout: 5000 });
+    } finally {
+      await handle.evaluate((el) => el.removeAttribute('data-ariada-probe')).catch(() => undefined);
+    }
+
+    // Decode in the page (no image library needed here). createImageBitmap on a
+    // Blob is not subject to the page's content-security policy.
+    const pixels = await page.evaluate(async (b64: string) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = document.createElement('canvas');
+      canvas.width = bmp.width;
+      canvas.height = bmp.height;
+      const ctx2d = canvas.getContext('2d');
+      if (ctx2d === null) return null;
+      ctx2d.drawImage(bmp, 0, 0);
+      return Array.from(ctx2d.getImageData(0, 0, canvas.width, canvas.height).data);
+    }, png.toString('base64'));
+    if (pixels === null) return null;
+
+    const ratios: Array<{ ratio: number; rgb: [number, number, number] }> = [];
+    for (let i = 0; i < pixels.length; i += 4) {
+      const rgb: [number, number, number] = [pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0];
+      ratios.push({ ratio: contrastRatio(fgRgb, rgb), rgb });
+    }
+    if (ratios.length === 0) return null;
+    ratios.sort((a, b) => a.ratio - b.ratio);
+    // Ignore the lowest 2 % so one anti-aliased pixel cannot decide the verdict.
+    const at = (q: number) => ratios[Math.min(ratios.length - 1, Math.floor(ratios.length * q))]!;
+    const worst = at(0.02);
+    const best = at(0.98);
+    const colour = (v: { rgb: [number, number, number] }) => `rgb(${v.rgb.join(', ')})`;
+    if (worst.ratio >= threshold) return { status: 'pass', bg: colour(worst) };
+    if (best.ratio < threshold) return { status: 'fail', bg: colour(at(0.5)) };
+    return { status: 'mixed', bg: colour(worst) };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Pull computed-style foreground/background/large-text for every textual or
  * interactive element, keyed by a selector that matches the DOM outline's
@@ -191,11 +299,26 @@ async function readComputedContrast(page: Page): Promise<ComputedContrast[]> {
         .catch(() => undefined),
     ),
   );
-  await Promise.all(handles.map((handle) => handle.dispose().catch(() => undefined)));
 
   // Read in the same query order the handles above were taken in, so record
   // and name line up by position. A null is an element that is not judged.
   const styles = await page.evaluate(measureInPage, { mode: 'all' as const, selector: CONTRAST_ELEMENTS });
+
+  // An element whose background is an image or an overlap is undecided on
+  // colours alone. Look at the pixels behind its text and decide it where the
+  // pixels are unambiguous; what stays mixed remains a question for a human.
+  let budget = PIXEL_BUDGET;
+  for (const [i, style] of styles.entries()) {
+    const handle = handles[i];
+    if (!style || !style.review || !handle || budget <= 0) continue;
+    budget -= 1;
+    const verdict = await pixelVerdict(page, handle, style.fg, style.large);
+    if (verdict && verdict.status !== 'mixed') {
+      style.bg = verdict.bg;
+      style.review = false;
+    }
+  }
+  await Promise.all(handles.map((handle) => handle.dispose().catch(() => undefined)));
 
   const out: ComputedContrast[] = [];
   for (const [i, style] of styles.entries()) {
@@ -265,13 +388,27 @@ export async function contrastForSelectors(
 
   const raw = await page.evaluate(measureInPage, { mode: 'list' as const, selectors });
 
-  // An element whose background is a guess gives no answer: a question stays
-  // open rather than being closed on a colour that is not what the user sees.
+  // An element whose background is a guess gets no answer from the colours
+  // alone. Where the pixels behind the text are unambiguous they answer it;
+  // otherwise the question stays open rather than being closed on a colour
+  // that is not what the user sees.
+  let budget = PIXEL_BUDGET;
   for (const [i, entry] of raw.entries()) {
     const selector = selectors[i];
-    if (selector !== undefined && entry && !entry.review) {
+    if (selector === undefined || !entry) continue;
+    if (!entry.review) {
       answers.set(selector, { fg: entry.fg, bg: entry.bg, large: entry.large });
+      continue;
     }
+    if (budget <= 0) continue;
+    budget -= 1;
+    const handles = await page.$$(selector).catch(() => []);
+    const handle = handles.length === 1 ? handles[0] : undefined;
+    if (handle) {
+      const verdict = await pixelVerdict(page, handle, entry.fg, entry.large);
+      if (verdict?.status === 'pass') answers.set(selector, { fg: entry.fg, bg: verdict.bg, large: entry.large });
+    }
+    await Promise.all(handles.map((h) => h.dispose().catch(() => undefined)));
   }
   return answers;
 }

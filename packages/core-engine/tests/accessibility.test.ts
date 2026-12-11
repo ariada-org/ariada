@@ -484,6 +484,18 @@ describe('ariada/parsing/duplicate-id', () => {
   });
 });
 
+describe('ariada/banking/lang-matches-locale reads the visible words', () => {
+  const ids = async (html: string) => (await runDomain(makeSnap(html))).map((f) => f.ruleId);
+  it('does not fire for an English page with a Nordic letter in a name or in inline script', async () => {
+    const html = '<html lang="en"><head><style>.a:after{content:"å"}</style></head><body><script>var s="Göteborg ö ä å";</script><p>We build open tools for accessibility and privacy. Our team is based in Göteborg and works with you and your team.</p></body></html>';
+    expect(await ids(html)).not.toContain('ariada/banking/lang-matches-locale');
+  });
+  it('still fires for an English-tagged page whose text is Swedish', async () => {
+    const html = '<html lang="en"><body><p>Logga in med ditt personnummer och lösenord för att komma åt ditt konto. Välj ett av alternativen som du vill ha.</p></body></html>';
+    expect(await ids(html)).toContain('ariada/banking/lang-matches-locale');
+  });
+});
+
 describe('ariada/ebooks/text-spacing-overridable', () => {
   it('fixture produces at least one finding for this rule', async () => {
     const byRule = await fixtureFindings('ariada-ebooks-text-spacing-overridable');
