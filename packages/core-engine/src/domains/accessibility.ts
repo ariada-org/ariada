@@ -252,6 +252,45 @@ function visibleText(html: string): string {
   return stripHtmlTags(html.replaceAll(/<(script|style|svg|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, ' '));
 }
 
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const TAG_RE = /<(\/?)([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
+const OWN_LANG_RE = /(?:^|\s)(?:xml:)?lang\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
+
+/**
+ * Drop every element that declares its own non-empty `lang`, with all it contains
+ * (WCAG 3.1.2 Language of Parts): a native language name or a quoted foreign
+ * phrase is in another language on purpose, and says nothing about the page's.
+ */
+function withoutLangParts(html: string): string {
+  let out = '';
+  let last = 0;
+  let skipTag: string | null = null;
+  let depth = 0;
+  for (const m of html.matchAll(TAG_RE)) {
+    const idx = m.index ?? 0;
+    const closing = m[1] === '/';
+    const name = (m[2] ?? '').toLowerCase();
+    const attrs = m[3] ?? '';
+    if (skipTag === null) {
+      const lang = OWN_LANG_RE.exec(attrs);
+      const own = ((lang?.[1] ?? lang?.[2] ?? lang?.[3]) ?? '').trim();
+      if (!closing && own !== '' && !VOID_TAGS.has(name) && !attrs.trimEnd().endsWith('/')) {
+        out += html.slice(last, idx);
+        skipTag = name;
+        depth = 1;
+        last = idx + m[0].length;
+      }
+    } else if (name === skipTag && !VOID_TAGS.has(name)) {
+      depth += closing ? -1 : 1;
+      if (depth === 0) {
+        skipTag = null;
+        last = idx + m[0].length;
+      }
+    }
+  }
+  return skipTag === null ? out + html.slice(last) : out;
+}
+
 const NORDIC_ONLY_WORDS = new Set(['och', 'att', 'det', 'som', 'för', 'är', 'inte', 'har', 'med', 'till', 'på', 'av', 'den', 'ett', 'om', 'kan', 'vi', 'du', 'ditt', 'din', 'dina', 'mitt', 'logga', 'välkommen', 'og', 'ikke', 'jeg', 'er', 'til', 'på', 'og', 'ja', 'että', 'ei', 'on', 'ja']);
 
 /** True when the text reads as Swedish, Danish or Norwegian: Nordic function words outnumber English ones. */
@@ -480,7 +519,7 @@ function extractBanking(html: string, acc: FeatureSink): void {
   // Judge the words people read, not the markup: a Nordic letter in a name or in
   // inline script/CSS does not make a page Swedish. The page counts as Nordic
   // when its running text is mostly Nordic function words.
-  if (pageLang === 'en' && readsAsNordic(visibleText(bodyText))) {
+  if (pageLang === 'en' && readsAsNordic(visibleText(withoutLangParts(bodyText)))) {
     setDocFlag(acc, F.LANG_MISMATCH);
   }
 

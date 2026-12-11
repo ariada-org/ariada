@@ -494,6 +494,20 @@ describe('ariada/banking/lang-matches-locale reads the visible words', () => {
     const html = '<html lang="en"><body><p>Tools for teams, for builders, for editors, for owners, for everyone. This is for you and the people you work with.</p><footer>Storgatan 1, Västerås</footer></body></html>';
     expect(await ids(html)).not.toContain('ariada/banking/lang-matches-locale');
   });
+  it('excludes text inside a descendant with its own lang (WCAG 3.1.2 Language of Parts)', async () => {
+    const parts = 'Dansk: og ikke jeg til på er ja. Svenska: och att det som för är inte har med till. Norsk: og ikke jeg til på er ja. Svenska: och att det som för är inte har med till.';
+    const html = `<html lang="en"><body><p>Languages the app supports, with the name of each in its own language for you and the people you work with.</p><ul><li><span lang="da-DK">${parts}</span></li><li lang="sv"><div><div>${parts}</div></div></li><li><p lang='nb'>${parts}</p></li></ul></body></html>`;
+    expect(await ids(html)).not.toContain('ariada/banking/lang-matches-locale');
+  });
+  it('does not let hreflang or an empty lang hide Swedish text from the check', async () => {
+    const sv = 'Logga in med ditt personnummer och lösenord för att komma åt ditt konto. Välj ett av alternativen som du vill ha.';
+    expect(await ids(`<html lang="en"><body><a hreflang="sv">x</a><p>${sv}</p></body></html>`)).toContain('ariada/banking/lang-matches-locale');
+    expect(await ids(`<html lang="en"><body><p lang="">${sv}</p></body></html>`)).toContain('ariada/banking/lang-matches-locale');
+  });
+  it('still fires when Swedish text sits outside the elements that carry their own lang', async () => {
+    const sv = 'Logga in med ditt personnummer och lösenord för att komma åt ditt konto. Välj ett av alternativen som du vill ha.';
+    expect(await ids(`<html lang="en"><body><p lang="en">Hello there.</p><p>${sv}</p><p lang="sv">${sv}</p></body></html>`)).toContain('ariada/banking/lang-matches-locale');
+  });
   it('still fires for an English-tagged page whose text is Swedish', async () => {
     const html = '<html lang="en"><body><p>Logga in med ditt personnummer och lösenord för att komma åt ditt konto. Välj ett av alternativen som du vill ha.</p></body></html>';
     expect(await ids(html)).toContain('ariada/banking/lang-matches-locale');

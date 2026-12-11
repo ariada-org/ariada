@@ -103,24 +103,92 @@ function measureInPage(
     return !isClear(cs.backgroundColor) || (cs.backgroundImage !== '' && cs.backgroundImage !== 'none');
   }
 
-  // Walk up to the first opaque background. Anything painted on the way that is
-  // not a plain colour makes the answer a guess.
+  type Rgba = [number, number, number, number];
+
+  // rgb()/rgba() in either syntax, as getComputedStyle returns them. Anything
+  // else (color(), oklch(), color-mix() kept symbolic) is null: not measurable here.
+  function parseRgba(c: string): Rgba | null {
+    const m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/i.exec(c.trim());
+    if (!m) return null;
+    const a = m[4] === undefined ? 1 : m[5] === '%' ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+    return [parseFloat(m[1]!), parseFloat(m[2]!), parseFloat(m[3]!), Math.min(1, Math.max(0, a))];
+  }
+
+  // Source-over: `top` painted on `under` (opaque).
+  function over(top: Rgba, under: Rgba): Rgba {
+    const a = top[3];
+    return [
+      top[0] * a + under[0] * (1 - a),
+      top[1] * a + under[1] * (1 - a),
+      top[2] * a + under[2] * (1 - a),
+      1,
+    ];
+  }
+
+  const rgbString = (c: Rgba): string => `rgb(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])})`;
+  const WHITE: Rgba = [255, 255, 255, 1];
+
+  // Paint the collected translucent layers (outermost last) over an opaque base.
+  function flatten(layers: Rgba[], base: Rgba): Rgba {
+    let acc = base;
+    for (let i = layers.length - 1; i >= 0; i--) acc = over(layers[i]!, acc);
+    return acc;
+  }
+
+  // Walk up to the first opaque background, remembering every translucent layer
+  // on the way: a card at rgba(255,255,255,0.04) over a dark page is a dark card,
+  // not a white one. Anything painted that is not a plain colour makes the answer
+  // a guess, and a colour we cannot read is a guess too.
   function resolveBackground(el: Element): { bg: string; review: boolean } {
+    const layers: Rgba[] = [];
+    let review = false;
+    const settle = (base: Rgba): string => rgbString(flatten(layers, base));
     for (let cur: Element | null = el; cur; cur = cur.parentElement) {
       const cs = window.getComputedStyle(cur);
-      if (cs.backgroundImage !== '' && cs.backgroundImage !== 'none') {
-        return { bg: isClear(cs.backgroundColor) ? 'rgb(255, 255, 255)' : cs.backgroundColor, review: true };
+      let own: Rgba | null = null;
+      if (!isClear(cs.backgroundColor)) {
+        own = parseRgba(cs.backgroundColor);
+        if (own === null) review = true;
+        else if (own[3] > 0) layers.push(own);
       }
+      if (cs.backgroundImage !== '' && cs.backgroundImage !== 'none') return { bg: settle(WHITE), review: true };
       for (const pseudo of ['::before', '::after']) {
         const ps = window.getComputedStyle(cur, pseudo);
         const generated = ps.content !== '' && ps.content !== 'none' && ps.content !== 'normal';
         if (generated && (ps.position === 'absolute' || ps.position === 'fixed') && paintsBackground(ps)) {
-          return { bg: isClear(cs.backgroundColor) ? 'rgb(255, 255, 255)' : cs.backgroundColor, review: true };
+          return { bg: settle(WHITE), review: true };
         }
       }
-      if (!isClear(cs.backgroundColor)) return { bg: cs.backgroundColor, review: false };
+      if (own !== null && own[3] >= 1) return { bg: settle(own), review };
     }
-    return { bg: 'rgb(255, 255, 255)', review: false };
+    return { bg: settle(WHITE), review };
+  }
+
+  // The text colour as painted: a translucent colour is mixed with the background.
+  function resolveForeground(color: string, bg: string): { fg: string; review: boolean } {
+    const f = parseRgba(color);
+    const b = parseRgba(bg);
+    if (f === null || b === null) return { fg: color, review: true };
+    return { fg: f[3] >= 1 ? color : rgbString(over(f, b)), review: false };
+  }
+
+  function luminance(c: Rgba): number {
+    const lin = (v: number): number => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  }
+
+  // Text the same colour as its background cannot be read by anyone; if a scan
+  // measures that on a page people read, it is the measurement that is broken.
+  function isImplausible(fg: string, bg: string): boolean {
+    const f = parseRgba(fg);
+    const b = parseRgba(bg);
+    if (f === null || b === null) return true;
+    const l1 = luminance(f);
+    const l2 = luminance(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) < 1.05;
   }
 
   // A positioned layer with a background of its own, above the text's centre.
@@ -148,12 +216,13 @@ function measureInPage(
     const sizePx = parseFloat(cs.fontSize || '16');
     const weight = parseInt(cs.fontWeight || '400', 10);
     const { bg, review } = resolveBackground(el);
+    const { fg, review: fgReview } = resolveForeground(cs.color, bg);
     return {
-      fg: cs.color,
+      fg,
       bg,
       large: sizePx >= 24 || (sizePx >= 18.66 && weight >= 700),
       text: (el.textContent ?? '').trim().slice(0, 80),
-      review: review || isCovered(el),
+      review: review || fgReview || isImplausible(fg, bg) || isCovered(el),
     };
   }
 
@@ -229,13 +298,16 @@ export async function pixelVerdict(
     if (clip === null || clip.width < 2 || clip.height < 2) return null;
 
     await page.evaluate((css) => {
-      if (document.getElementById('ariada-probe-style') === null) {
-        const style = document.createElement('style');
-        style.id = 'ariada-probe-style';
-        style.textContent = css;
-        document.head.append(style);
+      // A constructed stylesheet is not subject to the page's style-src, which a
+      // strict policy (no 'unsafe-inline') would apply to an injected <style>.
+      if (!(window as unknown as { __ariadaProbe?: boolean }).__ariadaProbe) {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(css);
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+        (window as unknown as { __ariadaProbe?: boolean }).__ariadaProbe = true;
       }
     }, PROBE_CSS);
+    // Setting an attribute is not an inline style; the policy does not see it.
     await handle.evaluate((el) => el.setAttribute('data-ariada-probe', ''));
     let png: Buffer;
     try {
