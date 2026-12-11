@@ -31,6 +31,28 @@ console.log(report.citations.overlayFactsheet);
 console.log(report.citations.disclaimer);
 ```
 
+## Explanation (editor-facing, B2.5)
+
+Detection stays non-prescriptive, but consumers that show results to
+site editors can layer a plain-language explanation on top of a
+report with `explainOverlay(report, language?)` (`'en'` by default,
+`'sv'` for Swedish). When a widget was detected it returns the
+vendor display names, what such widgets do and do not do in general
+terms, why the accessibility duty remains with the site owner, and
+the first three steps for replacing the widget with fixes in the
+source. It makes no claim about any specific supplier beyond the
+fact of presence, and issues no conformance verdict. When nothing
+was detected, `detected` is `false` and the text fields are empty.
+
+```ts
+import { detectOverlays, explainOverlay } from '@ariada-org/anti-overlay';
+
+const explanation = explainOverlay(report);
+if (explanation.detected) {
+  console.log(explanation.vendorNames, explanation.replacementSteps);
+}
+```
+
 URL input is supported via a caller-supplied fetcher (the package itself never opens a network socket):
 
 ```ts

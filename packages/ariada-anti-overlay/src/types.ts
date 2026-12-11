@@ -116,6 +116,40 @@ export interface DetectOptions {
 }
 
 /**
+ * Languages supported by the editor-facing explanation surface.
+ */
+export type ExplanationLanguage = 'en' | 'sv';
+
+/**
+ * Plain-language explanation built on top of an {@link OverlayReport}
+ * (story B2.5). This is a measurement, not a verdict: it states the
+ * detectable fact (a widget whose signatures matched is present),
+ * what such a widget does and does not do in general terms, why the
+ * accessibility duty remains with the site owner, and the first three
+ * steps for replacing the widget with fixes in the source. It makes
+ * no claim about any specific supplier beyond the fact of presence.
+ *
+ * When nothing was detected, `detected` is false, the text fields are
+ * empty strings, and `replacementSteps` is an empty array.
+ */
+export interface OverlayExplanation {
+  /** True when the report lists at least one detected vendor. */
+  readonly detected: boolean;
+  /** Display names of detected vendors (registry name, else the id). */
+  readonly vendorNames: readonly string[];
+  /** What a widget like this does, in general terms. */
+  readonly does: string;
+  /** What it does not do — also in general terms, without accusations. */
+  readonly doesNotDo: string;
+  /** Why the accessibility duty remains with the site owner. */
+  readonly dutyRemains: string;
+  /** First three replacement steps when detected; empty otherwise. */
+  readonly replacementSteps: readonly string[];
+  /** Verbatim citation disclaimer, copied from the report. */
+  readonly disclaimer: string;
+}
+
+/**
  * Error thrown by detectOverlays() with a numeric `code` matching the
  * documented exit-code table (2 = input validation, 3 = fetcher
  * rejection, 4 = signature-registry integrity failure).

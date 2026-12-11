@@ -5,12 +5,16 @@
  * Detection-only third-party accessibility-overlay surface. Returns
  * a machine-readable report with verbatim W3C-WAI and OverlayFactsheet
  * citations attached. Does NOT recommend removal, does NOT auto-fail
- * a scan, does NOT issue a WCAG / EAA verdict.
+ * a scan, does NOT issue a WCAG / EAA verdict. The additive
+ * `explainOverlay()` surface (B2.5) layers a neutral, editor-facing
+ * explanation — including first replacement steps — on top of a
+ * detection report without changing detection semantics.
  *
  * @see ../README.md
  */
 
 export { detectOverlays } from './detect.js';
+export { explainOverlay } from './explanation.js';
 export {
   W3C_WAI_OVERLAY_POSITION,
   OVERLAY_FACTSHEET,
@@ -26,6 +30,8 @@ export type {
   Citations,
   Confidence,
   DetectOptions,
+  ExplanationLanguage,
+  OverlayExplanation,
   OverlayReport,
   Signature,
   SignatureKind,
