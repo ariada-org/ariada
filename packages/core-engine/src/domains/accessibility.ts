@@ -1248,11 +1248,42 @@ export const accessibilityDomain: DomainModule = {
 // Private helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * Whether an image has a text alternative, or is marked as not needing one.
+ * Follows axe image-alt and WCAG technique H67: a present alt attribute passes
+ * even when empty (a decorative image), and so do role presentation/none,
+ * aria-hidden, a non-empty aria-label or title, and an aria-labelledby that
+ * points at text. The capture records the resolved aria-labelledby text and an
+ * aria-hidden ancestor under data-ariada-* keys; when a snapshot lacks them
+ * the reference is trusted rather than reported (no false serious finding).
+ */
 function hasAltText(el: ElementHandle): boolean {
   const attributes = el.attributes;
   if (!attributes) return false;
-  for (const [name, value] of Object.entries(attributes)) {
-    if (name.toLowerCase() === 'alt') return value.trim().length > 0;
+  const attrs: Record<string, string> = {};
+  for (const [name, value] of Object.entries(attributes)) attrs[name.toLowerCase()] = value;
+
+  if (attrs['alt'] !== undefined) {
+    // An empty alt is decorative (H67) unless the image is all that names its
+    // link or button; then the control has no accessible name.
+    const soleName =
+      attrs['alt'].trim().length === 0 &&
+      attrs['data-ariada-sole-control-content'] === 'true' &&
+      (attrs['aria-label'] ?? '').trim().length === 0 &&
+      (attrs['title'] ?? '').trim().length === 0 &&
+      (attrs['aria-labelledby'] ?? '').trim().length === 0;
+    return !soleName;
+  }
+  const role = (attrs['role'] ?? '').trim().toLowerCase();
+  if (role === 'presentation' || role === 'none') return true;
+  if ((attrs['aria-hidden'] ?? '').trim().toLowerCase() === 'true') return true;
+  if (attrs['data-ariada-hidden-ancestor'] === 'true') return true;
+  if ((attrs['aria-label'] ?? '').trim().length > 0) return true;
+  if ((attrs['title'] ?? '').trim().length > 0) return true;
+  const labelledby = (attrs['aria-labelledby'] ?? '').trim();
+  if (labelledby.length > 0) {
+    const resolved = attrs['data-ariada-labelledby-text'];
+    return resolved === undefined || resolved.trim().length > 0;
   }
   return false;
 }

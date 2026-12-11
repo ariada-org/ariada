@@ -88,13 +88,48 @@ describe('image-alt rule (perElement)', () => {
     expect(ruleFindings[0]?.severity).toBe('serious');
   });
 
-  it('fail-2: IMG with empty alt produces a finding', async () => {
-    const snap = makeSnap('<html><body><img id="fail-2" src="x.jpg" alt=""></body></html>', 'http://t.test/', [
-      { backendNodeId: 1, nodeName: 'IMG', selector: '#fail-2', attributes: { src: 'x.jpg', alt: '' } },
-    ]);
-    const findings = await runDomain(snap);
-    expect(findings.filter((f) => f.ruleId === 'image-alt').length).toBeGreaterThanOrEqual(1);
-  });
+  // WCAG H67 and axe image-alt: a present empty alt marks a decorative image.
+  const PASSING: Array<[string, Record<string, string>]> = [
+    ['empty alt (decorative, H67)', { src: 'x.jpg', alt: '' }],
+    ['empty alt in a control that has its own name', { src: 'x.jpg', alt: '', 'aria-label': 'Home', 'data-ariada-sole-control-content': 'true' }],
+    ['whitespace alt (axe has-alt only checks presence)', { src: 'x.jpg', alt: ' ' }],
+    ['role=presentation', { src: 'x.jpg', role: 'presentation' }],
+    ['role=none', { src: 'x.jpg', role: 'none' }],
+    ['aria-hidden=true', { src: 'x.jpg', 'aria-hidden': 'true' }],
+    ['non-empty aria-label', { src: 'x.jpg', 'aria-label': 'Logo' }],
+    ['non-empty title', { src: 'x.jpg', title: 'Logo' }],
+    ['aria-labelledby resolving to text', { src: 'x.jpg', 'aria-labelledby': 'cap', 'data-ariada-labelledby-text': 'Caption' }],
+    ['aria-labelledby, text not captured', { src: 'x.jpg', 'aria-labelledby': 'cap' }],
+    ['inside an aria-hidden ancestor', { src: 'x.jpg', 'data-ariada-hidden-ancestor': 'true' }],
+  ];
+  for (const [label, attributes] of PASSING) {
+    it(`pass: IMG with ${label} produces no image-alt finding`, async () => {
+      const snap = makeSnap('<html><body><img src="x.jpg"></body></html>', 'http://t.test/', [
+        { backendNodeId: 1, nodeName: 'IMG', selector: 'img', attributes },
+      ]);
+      const findings = await runDomain(snap);
+      expect(findings.filter((f) => f.ruleId === 'image-alt')).toHaveLength(0);
+    });
+  }
+
+  const FAILING: Array<[string, Record<string, string>]> = [
+    ['no attributes of interest', { src: 'x.jpg' }],
+    ['empty alt as the only content of a nameless link or button', { src: 'x.jpg', alt: '', 'data-ariada-sole-control-content': 'true' }],
+    ['empty aria-label', { src: 'x.jpg', 'aria-label': '' }],
+    ['empty title', { src: 'x.jpg', title: '' }],
+    ['aria-hidden=false', { src: 'x.jpg', 'aria-hidden': 'false' }],
+    ['aria-labelledby resolving to nothing', { src: 'x.jpg', 'aria-labelledby': 'gone', 'data-ariada-labelledby-text': '' }],
+    ['role=img without a name', { src: 'x.jpg', role: 'img' }],
+  ];
+  for (const [label, attributes] of FAILING) {
+    it(`fail: IMG with ${label} still produces an image-alt finding`, async () => {
+      const snap = makeSnap('<html><body><img src="x.jpg"></body></html>', 'http://t.test/', [
+        { backendNodeId: 1, nodeName: 'IMG', selector: 'img', attributes },
+      ]);
+      const findings = await runDomain(snap);
+      expect(findings.filter((f) => f.ruleId === 'image-alt').length).toBeGreaterThanOrEqual(1);
+    });
+  }
 
   it('pass-1: IMG with non-empty alt produces no image-alt finding', async () => {
     const snap = makeSnap('<html><body><img id="pass-1" src="x.jpg" alt="Logo"></body></html>', 'http://t.test/', [

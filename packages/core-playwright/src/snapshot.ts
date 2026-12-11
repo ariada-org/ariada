@@ -211,6 +211,37 @@ async function captureDomOutline(
             for (const name of el.getAttributeNames()) {
               attributes[name] = el.getAttribute(name) ?? '';
             }
+            // Context the text-alternative check cannot see from the element
+            // alone: the text an aria-labelledby points at, and whether an
+            // ancestor hides the element from assistive technology.
+            const labelledby = el.getAttribute('aria-labelledby');
+            if (labelledby !== null && labelledby.trim() !== '') {
+              attributes['data-ariada-labelledby-text'] = labelledby
+                .trim()
+                .split(/\s+/)
+                .map((id) => el.ownerDocument.getElementById(id)?.textContent?.trim() ?? '')
+                .join(' ')
+                .trim();
+            }
+            const hiddenAncestor = el.parentElement?.closest('[aria-hidden="true"]');
+            if (hiddenAncestor) attributes['data-ariada-hidden-ancestor'] = 'true';
+            // An image with an empty alt is the only thing naming its link or
+            // button when the control has no text of its own, no aria-label,
+            // aria-labelledby or title. Then the empty alt leaves the control
+            // without a name (axe link-name / button-name, WCAG 2.4.4 and 4.1.2).
+            const control = el.parentElement?.closest('a[href],button,[role="link"],[role="button"]');
+            if (control && el.tagName.toLowerCase() === 'img') {
+              const own = (control.textContent ?? '').trim();
+              const named =
+                own.length > 0 ||
+                ['aria-label', 'aria-labelledby', 'title'].some(
+                  (a) => (control.getAttribute(a) ?? '').trim().length > 0,
+                ) ||
+                Array.from(control.querySelectorAll('img[alt], svg title, [aria-label]')).some(
+                  (n) => n !== el && ((n.getAttribute('alt') ?? n.getAttribute('aria-label') ?? n.textContent ?? '').trim().length > 0),
+                );
+              if (!named) attributes['data-ariada-sole-control-content'] = 'true';
+            }
             return { nodeName: el.tagName.toLowerCase(), attributes };
           })
           .catch(() => undefined);
