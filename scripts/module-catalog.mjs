@@ -28,9 +28,10 @@
 //     about, is a defect in the manifest; the table names it rather than
 //     laundering it into the README.
 
+import { realpathSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const START = '<!-- ariada-bus:catalog:start';
 const END = '<!-- ariada-bus:catalog:end -->';
@@ -168,7 +169,7 @@ export function splice(readme, table) {
   if (closes === -1 || closes > to) {
     throw new Error('README catalog start marker is not closed — refusing to rewrite');
   }
-  if (readme.indexOf(START, from + 1) !== -1) {
+  if (readme.includes(START, from + 1)) {
     throw new Error('README has more than one catalog block — refusing to rewrite');
   }
   return readme.slice(0, closes + 3) + table + readme.slice(to);
@@ -230,6 +231,8 @@ async function main() {
   return 1;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// Both sides resolved: run through a symlinked checkout, an unresolved
+// comparison is false and the script would do nothing.
+if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exit(await main());
 }

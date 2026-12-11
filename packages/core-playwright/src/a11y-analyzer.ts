@@ -107,7 +107,11 @@ export function mapAxeResults(
 function mapViolations(violations: AxeViolation[], scanId: string, needsReview: boolean): Finding[] {
   const out: Finding[] = [];
   for (const v of violations) {
-    const severity = mapAxeImpact(v.impact);
+    // `incomplete` is axe saying it could not decide. That is a request to look,
+    // not a violation, so it never ranks above minor whatever the rule's own
+    // impact is: `needsReview: true` is the class, `minor` keeps it off the
+    // serious/critical counts and out of failing gates.
+    const severity = needsReview ? 'minor' : mapAxeImpact(v.impact);
     const wcagMapping = extractWcag(v.tags ?? []);
     const criterion = wcagMapping[0];
     for (const node of v.nodes) {
@@ -125,6 +129,9 @@ function mapViolations(violations: AxeViolation[], scanId: string, needsReview: 
         // Needs-review findings carry lower confidence than definite violations.
         confidence: needsReview ? 0.5 : 1,
         ...(needsReview ? { needsReview: true } : {}),
+        ...(node.html ? { snippet: node.html.replace(/\s+/g, ' ').trim().slice(0, 300) } : {}),
+        ...(v.helpUrl ? { helpUrl: v.helpUrl } : {}),
+        ...(node.failureSummary ? { howToFix: node.failureSummary.replace(/\s+/g, ' ').trim().slice(0, 400) } : {}),
       });
     }
   }

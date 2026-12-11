@@ -206,6 +206,10 @@ function extractHeaderFeatures(
   }
 }
 
+/** Cookie names that client-side scripts set by design (analytics, ads, consent). */
+const SCRIPT_SET_COOKIE =
+  /^(_ga|_gid|_gat|_gcl_|_fbp|_fbc|_hj|_clck|_clsk|_pk_|_pc_|_ym_|_uet|__utm|ajs_|amplitude_|mp_|CookieConsent|cookieconsent|OptanonConsent|OptanonAlertBoxClosed|ppms_|_dc_gtm_|_tt_|_ttp|_scid|_pin_unauth|ph_phc_|ph_|mp_|_hjSession|_hp2_|intercom-)/;
+
 /**
  * Write cookie-scoped features for each cookie missing the Secure or HttpOnly
  * flag. Uses `setScoped` with `joinScope='cookie'` and the cookie name as the
@@ -215,7 +219,9 @@ function extractHeaderFeatures(
 function extractCookieFeatures(snap: PropertySnapshot, acc: FeatureSink): void {
   for (const cookie of snap.cookies) {
     const missingSecure = !cookie.secure;
-    const missingHttpOnly = !cookie.httpOnly;
+    // Analytics and consent cookies are written by script (document.cookie), so
+    // HttpOnly cannot be set on them: flagging it asks for the impossible.
+    const missingHttpOnly = !cookie.httpOnly && !SCRIPT_SET_COOKIE.test(cookie.name);
     if (missingSecure || missingHttpOnly) {
       acc.setScoped('cookie', cookie.name, SEC_COOKIE_INSECURE_FLAGS, {
         missingSecure,

@@ -1,7 +1,7 @@
 # ariada.org
 
 OSS Commons landing for the `@ariada-org/*` rule-pack family. Built with
-Astro 5, deployed to Cloudflare Pages, zero JavaScript at runtime.
+Astro 5, deployed to Cloudflare Pages, no client-side hydration; one small consent script (`public/consent.js`).
 
 ## Pages
 
@@ -33,7 +33,10 @@ report. After running, commit the updated
 - Single readable column (max 760px)
 - Light + dark via `prefers-color-scheme` (no client toggle)
 - NO marketing CTAs (no "book a demo", no lead-magnet forms)
-- NO third-party trackers, NO analytics, NO inline event handlers
+- NO advertising or trackers, NO inline event handlers. The only third party is
+  Google Analytics 4 (`G-XQLLZZLJHE`), loaded by `public/consent.js` only after
+  the visitor accepts (Consent Mode v2 default denied, ad signals denied, GPC
+  honoured). Documented at `/privacy`.
 - Inline stylesheets only (`inlineStylesheets: 'always'`) so the page
   ships as a single HTML document with embedded CSS
 

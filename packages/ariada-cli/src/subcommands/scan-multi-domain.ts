@@ -239,7 +239,10 @@ function toPropertySnapshot(unified: UnifiedSnapshot): PropertySnapshot {
     // Carry the full capture: the rendered HTML the document-level rules read,
     // the cookies and network log the privacy/security domains read, and the
     // rule-library findings the accessibility domain merges in.
-    html: unified.html ?? '', ...(unified.initialHtml ? { initialHtml: unified.initialHtml } : {}),
+    html: unified.html ?? '',
+    ...(unified.preConsentHtml !== undefined ? { preConsentHtml: unified.preConsentHtml } : {}),
+    ...(unified.consent ? { consent: unified.consent } : {}),
+    ...(unified.initialHtml ? { initialHtml: unified.initialHtml } : {}),
     headers: unified.headers ?? {},
     cookies: unified.cookies ?? [],
     networkResources: unified.networkResources,
