@@ -301,7 +301,7 @@ export const privacyDomain: DomainModule = {
       // --- Banner-presence check ---
       // We use the HTML for a lightweight banner-text search when the element
       // outline alone is insufficient (banner may be injected by a CMP script).
-      const html = snap.html ?? '';
+      const html = snap.preConsentHtml ?? snap.html ?? '';
       const hasBannerText = BANNER_TEXT_PATTERN.test(html);
       acc.set('document', 'privacy:banner-detected', hasBannerText);
 
