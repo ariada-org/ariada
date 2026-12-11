@@ -165,6 +165,12 @@ export interface Finding {
   regulatoryMapping?: RegulatoryRef[];
   fingerprint?: string;
   confidence?: number;
+  /** Opening markup of the offending element, trimmed (at most 300 characters). */
+  snippet?: string;
+  /** Link to the rule's public documentation, where the library provides one. */
+  helpUrl?: string;
+  /** What to change, as the rule library words it (the failure summary). */
+  howToFix?: string;
   /**
    * True when the rule library reported this as a needs-manual-review candidate
    * (e.g. axe-core's `incomplete` bucket) rather than a definite violation. The
