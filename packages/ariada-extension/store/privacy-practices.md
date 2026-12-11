@@ -4,7 +4,7 @@
 # Chrome Web Store — Privacy practices tab
 
 Copy each block into the matching field. Every statement below was checked
-against the code on 2026-08-02; nothing here is aspirational.
+against the code on 2026-12-05; nothing here is aspirational.
 
 ---
 
@@ -39,14 +39,6 @@ against the code on 2026-08-02; nothing here is aspirational.
 > tab is closed. There is no static content script and no injection into tabs
 > the user has not acted on.
 
-### `storage`
-
-> `chrome.storage.local` holds the user's own settings: which requirement
-> domains they have selected, and any additional rule modules they have added
-> themselves. It is a few kilobytes of preferences on the user's own machine.
-> No scan results, no page content, and no identifiers are stored, and nothing
-> in this storage is synchronised or transmitted.
-
 ### `sidePanel`
 
 > The findings are shown in Chrome's side panel, next to the page they are
@@ -55,14 +47,16 @@ against the code on 2026-08-02; nothing here is aspirational.
 > pop-up would close on every click into the page, and reading a finding
 > requires looking at the page it refers to.
 
-### Host permission (`<all_urls>`, optional)
+### Host permission (`http://*/*`, `https://*/*`, optional)
 
-> Requested only when the user starts a scan, and only for the site being
-> scanned — it is declared as an optional host permission, so Chrome asks the
-> user at that moment rather than at install. It is needed because an
-> accessibility check must read the page it is checking. It is not requested at
-> install time, and the extension does nothing on sites the user has not asked
-> it to scan.
+> Declared as an optional host permission, so Chrome asks the user when they
+> press Scan, not at install. The extension requests access for the origin of
+> the page being scanned only; it falls back to all http/https sites only when
+> Chrome hides the tab's address. It is needed because an accessibility check
+> must read the page it is checking, and for the extension's one request to that
+> site's own `/robots.txt` and `/llms.txt`. The user can withdraw it at any time
+> on the extension's page in chrome://extensions. The extension does nothing on
+> sites the user has not asked it to scan.
 
 ---
 
@@ -71,11 +65,13 @@ against the code on 2026-08-02; nothing here is aspirational.
 Answer: **No, I am not using remote code.**
 
 > All code is contained in the package. Nothing is fetched, evaluated or
-> imported at runtime: the extension makes no network requests of any kind —
-> there is no `fetch`, no `XMLHttpRequest`, no `WebSocket`, no `eval` and no
-> dynamic import anywhere in it. The only external addresses in the package are
-> links to the published W3C specifications, which open in a normal tab when the
-> user clicks a requirement.
+> imported as code at runtime: no `eval`, no `new Function`, no dynamic import.
+> The extension makes one kind of network request: while scanning, it reads
+> `/robots.txt` and `/llms.txt` from the scanned site's own origin, without
+> cookies, as plain text data to check whether those files exist. That text is
+> never executed and never sent anywhere. There is no `XMLHttpRequest`, no
+> `WebSocket`, no analytics and no request to Ariada. The only other external
+> addresses in the package are links to the published W3C specifications.
 
 ---
 
@@ -102,7 +98,9 @@ If a field requires a positive statement rather than an empty selection:
 
 > This extension collects no user data. Page content is read in the page, in the
 > browser, to produce the findings shown in the panel, and is never transmitted
-> or stored. The extension makes no network requests.
+> or stored. Cookie names (not values) and the page's HTML are read locally for
+> the checks. The only request it makes is to the scanned site's own
+> /robots.txt and /llms.txt; nothing is sent to Ariada or any third party.
 
 ---
 
@@ -115,12 +113,14 @@ serves one before submitting.
 
 ---
 
-## Checked against the code, 2026-08-02
+## Checked against the code, 2026-12-05
 
 | Claim | How it was checked |
 |---|---|
-| Four permissions, no more | `dist/manifest.json` `permissions` |
-| Host access is optional | `optional_host_permissions`, requested at scan time |
-| No remote code | no `fetch` / `XMLHttpRequest` / `WebSocket` / `eval` / dynamic import in `src/` or `dist/` |
-| No network at all | same search; only external strings are W3C document links and the SVG namespace |
-| Storage holds settings only | `src/lib/module-registry.ts` — user-added modules and domain selection |
+| Three permissions plus optional hosts | `dist/manifest.json` `permissions`: `activeTab`, `scripting`, `sidePanel` |
+| Host access is optional and per site | `optional_host_permissions`; `originPatternFor()` in `src/lib/trust.ts`, used by `ensureHostAccess()` |
+| No remote code | no `eval` / `new Function` / dynamic import in `src/` or `dist/`; build is minified, not obfuscated, no source maps |
+| Network | only `fetchOriginArtifacts()` in `src/lib/snapshot-capture.ts`: same-origin `/robots.txt` and `/llms.txt`, `credentials: 'omit'` |
+| Nothing stored | no `chrome.storage` / `localStorage` use; `storage` permission removed |
+| Cookie values not read | `readCookies()` keeps names only; password and hidden field values removed from the scanned HTML copy |
+| Messages | background accepts capture requests only from the extension's own pages (`isTrustedSender`) |

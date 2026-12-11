@@ -95,7 +95,11 @@ export async function captureSnapshot(
 async function applyContrastPass(snap: UnifiedSnapshot, page: Page): Promise<void> {
   const pass = await computeContrastFindings(snap, page);
   if (pass.findings.length > 0) {
-    snap.axeFindings = [...(snap.axeFindings ?? []), ...pass.findings];
+    // The rule library and this pass both judge colour contrast; where they
+    // name the same element, one violation is reported, not two. The library's
+    // wording stays (it carries the rule documentation link).
+    const own = await withoutDuplicatesOfLibrary(page, pass.findings, snap.axeFindings ?? []);
+    snap.axeFindings = [...(snap.axeFindings ?? []), ...own];
   }
 
   // CLOSE THE QUESTIONS THE PAGE CAN ANSWER.
@@ -128,6 +132,52 @@ async function applyContrastPass(snap: UnifiedSnapshot, page: Page): Promise<voi
     undecided.map((f) => f.element.selector as string),
   );
   snap.axeFindings = dropAnsweredContrastQuestions(snap.axeFindings ?? [], answers);
+}
+
+/**
+ * Drop this pass's contrast findings for elements the rule library already
+ * reports as definite contrast violations. Selectors from the two sources are
+ * written in different dialects, so each is put to the page and the resulting
+ * elements are compared, never the strings. An element that cannot be picked
+ * out uniquely is kept: a duplicate is better than a lost finding.
+ */
+async function withoutDuplicatesOfLibrary(
+  page: Page,
+  own: readonly Finding[],
+  library: readonly Finding[],
+): Promise<Finding[]> {
+  const libSelectors = library
+    .filter((f) => f.ruleId === 'color-contrast' && f.needsReview !== true && f.element.selector && !f.element.selector.includes('>>>'))
+    .map((f) => f.element.selector);
+  if (libSelectors.length === 0) return [...own];
+  try {
+    const ownSelectors = own.map((f) => f.element.selector);
+    const dup = await page.evaluate(
+      ({ ownSel, libSel }) => {
+        const one = (sel: string): Element | null => {
+          try {
+            const all = document.querySelectorAll(sel);
+            return all.length === 1 ? (all[0] ?? null) : null;
+          } catch {
+            return null;
+          }
+        };
+        const libEls = new Set<Element>();
+        for (const sel of libSel) {
+          const el = one(sel);
+          if (el) libEls.add(el);
+        }
+        return ownSel.map((sel) => {
+          const el = sel ? one(sel) : null;
+          return el !== null && libEls.has(el);
+        });
+      },
+      { ownSel: ownSelectors, libSel: libSelectors },
+    );
+    return own.filter((_, i) => dup[i] !== true);
+  } catch {
+    return [...own];
+  }
 }
 
 /** Capture the fully-rendered HTML of the page's main frame. */
@@ -210,6 +260,37 @@ async function captureDomOutline(
             const attributes: Record<string, string> = {};
             for (const name of el.getAttributeNames()) {
               attributes[name] = el.getAttribute(name) ?? '';
+            }
+            // Context the text-alternative check cannot see from the element
+            // alone: the text an aria-labelledby points at, and whether an
+            // ancestor hides the element from assistive technology.
+            const labelledby = el.getAttribute('aria-labelledby');
+            if (labelledby !== null && labelledby.trim() !== '') {
+              attributes['data-ariada-labelledby-text'] = labelledby
+                .trim()
+                .split(/\s+/)
+                .map((id) => el.ownerDocument.getElementById(id)?.textContent?.trim() ?? '')
+                .join(' ')
+                .trim();
+            }
+            const hiddenAncestor = el.parentElement?.closest('[aria-hidden="true"]');
+            if (hiddenAncestor) attributes['data-ariada-hidden-ancestor'] = 'true';
+            // An image with an empty alt is the only thing naming its link or
+            // button when the control has no text of its own, no aria-label,
+            // aria-labelledby or title. Then the empty alt leaves the control
+            // without a name (axe link-name / button-name, WCAG 2.4.4 and 4.1.2).
+            const control = el.parentElement?.closest('a[href],button,[role="link"],[role="button"]');
+            if (control && el.tagName.toLowerCase() === 'img') {
+              const own = (control.textContent ?? '').trim();
+              const named =
+                own.length > 0 ||
+                ['aria-label', 'aria-labelledby', 'title'].some(
+                  (a) => (control.getAttribute(a) ?? '').trim().length > 0,
+                ) ||
+                Array.from(control.querySelectorAll('img[alt], svg title, [aria-label]')).some(
+                  (n) => n !== el && ((n.getAttribute('alt') ?? n.getAttribute('aria-label') ?? n.textContent ?? '').trim().length > 0),
+                );
+              if (!named) attributes['data-ariada-sole-control-content'] = 'true';
             }
             return { nodeName: el.tagName.toLowerCase(), attributes };
           })

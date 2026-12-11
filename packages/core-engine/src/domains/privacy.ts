@@ -49,6 +49,76 @@ export const RULE_DP_NO_GRANULAR = 'privacy-dp-no-granular';
 export const RULE_NO_BANNER = 'privacy-no-banner';
 
 // ---------------------------------------------------------------------------
+// Strictly necessary cookies (exempt from consent)
+// ---------------------------------------------------------------------------
+
+/**
+ * Cookies that are exempt from prior consent under ePrivacy Directive
+ * 2002/58/EC Art. 5(3), second sentence (storage "strictly necessary in order
+ * for the provider of an information society service explicitly requested by
+ * the user to provide the service"). Sources:
+ *  - Article 29 Working Party, Opinion 04/2012 on Cookie Consent Exemption
+ *    (WP194, 7 June 2012): section 3.2 authentication/session cookies, 3.3
+ *    user-centric security cookies, 3.5 load-balancing session cookies, and
+ *    Criterion B. Persistent third-party cookies are NOT covered.
+ *    https://ec.europa.eu/justice/article-29/documentation/opinion-recommendation/files/2012/wp194_en.pdf
+ *  - PTS (Swedish Post and Telecom Authority) cookie guidance: consent is
+ *    required for cookies except "nödvändiga kakor" needed for a service the
+ *    user explicitly requested, 9 kap. 28 § second paragraph, Lag (2022:482)
+ *    om elektronisk kommunikation (LEK). PTS adds that analytics cookies are
+ *    not exempt merely because the site owner finds them necessary.
+ *    https://pts.se/internet-och-telefoni/kakor-cookies/
+ *
+ * Consent-management-platform cookies store the user's own choice (including
+ * a refusal); they are needed to honour that choice and are treated like
+ * WP194 section 3.1 user-input and section 3.6 preference cookies.
+ *
+ * Deliberately CONSERVATIVE: only well-known names. Analytics and advertising
+ * cookies (_ga, _gid, _gcl_au, _fbp, ph_*, _hj*, ...) and every unknown name
+ * stay flagged: a false negative on a real tracker is worse than a false
+ * positive. Matching is case-insensitive; a trailing "*" means "prefix".
+ */
+export const STRICTLY_NECESSARY_COOKIES: readonly string[] = [
+  // Server session identifiers
+  'ASP.NET_SessionId',
+  'PHPSESSID',
+  'JSESSIONID',
+  'ASPSESSIONID*',
+  'connect.sid',
+  // CSRF tokens
+  'XSRF-TOKEN',
+  'csrftoken',
+  '__RequestVerificationToken*',
+  // Load-balancer affinity
+  'AWSALB',
+  'AWSALBCORS',
+  'ARRAffinity',
+  'ARRAffinitySameSite',
+  'BIGipServer*',
+  // Cloudflare security cookies
+  '__cf_bm',
+  'cf_clearance',
+  '__cflb',
+  // Consent-state cookies of consent-management platforms
+  'CookieConsent',
+  'OptanonConsent',
+  'OptanonAlertBoxClosed',
+  'cookieyes-consent',
+  'CookieScriptConsent',
+  'didomi_token',
+];
+
+/** True when the cookie name is on the strictly-necessary exemption list. */
+export function isStrictlyNecessaryCookie(name: string): boolean {
+  const n = name.toLowerCase();
+  for (const entry of STRICTLY_NECESSARY_COOKIES) {
+    const e = entry.toLowerCase();
+    if (e.endsWith('*') ? n.startsWith(e.slice(0, -1)) : n === e) return true;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------
 // Curated set of tracking origins (sampled from EasyPrivacy / Disconnect.me)
 // ---------------------------------------------------------------------------
 
@@ -263,6 +333,9 @@ export const privacyDomain: DomainModule = {
       let hasPreconsent = false;
 
       for (const cookie of cookies) {
+        // Strictly necessary cookies need no consent (ePrivacy Art. 5(3)):
+        // they produce neither a cbf-cookie finding nor the no-banner flag.
+        if (isStrictlyNecessaryCookie(cookie.name)) continue;
         // Emit on the cookie join scope so the detector can correlate with the
         // security domain, which emits on the same scope when a cookie is
         // missing secure flags. The join value is the cookie name, matching
@@ -301,7 +374,7 @@ export const privacyDomain: DomainModule = {
       // --- Banner-presence check ---
       // We use the HTML for a lightweight banner-text search when the element
       // outline alone is insufficient (banner may be injected by a CMP script).
-      const html = snap.html ?? '';
+      const html = snap.preConsentHtml ?? snap.html ?? '';
       const hasBannerText = BANNER_TEXT_PATTERN.test(html);
       acc.set('document', 'privacy:banner-detected', hasBannerText);
 

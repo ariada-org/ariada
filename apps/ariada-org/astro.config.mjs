@@ -5,10 +5,10 @@ import sitemap from "@astrojs/sitemap";
 /*
  * ariada.org — OSS Commons publisher for @ariada-org/* rule packs.
  *
- * Static build for Cloudflare Pages. ZERO JavaScript at runtime
- * (opensource minimalism principle — see CLAUDE.md design directive
- * 2026-05-15). HTML+CSS only, system fonts, no client-side hydration,
- * no analytics, no tracking.
+ * Static build for Cloudflare Pages. No client-side hydration; HTML+CSS,
+ * system fonts. The one script is public/consent.js: a consent banner that
+ * loads Google Analytics 4 only after the visitor accepts (decision
+ * 2026-12-11, founder: analytics on all Ariada sites). No ads, no trackers.
  */
 export default defineConfig({
   site: "https://ariada.org",

@@ -8,3 +8,4 @@ export { guardedGoto, type GuardedNavOptions } from './guarded-nav.js';
 export { captureSnapshot, type SnapshotOptions } from './snapshot.js';
 export { createPlaywrightBoundingBoxResolver } from './bbox-resolver.js';
 export { createLogger, asEngineLogger } from './logger.js';
+export { CONSENT_ACCEPT_SELECTORS, summarizeResources } from './consent.js';

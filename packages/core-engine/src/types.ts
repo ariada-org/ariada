@@ -1,4 +1,4 @@
-import type { OriginArtifacts } from './domain-contract.js';
+import type { ConsentCapture, OriginArtifacts } from './domain-contract.js';
 // SPDX-FileCopyrightText: 2025-2026 Agonist Development AB
 // SPDX-License-Identifier: EUPL-1.2
 import type { ScanEvent, ScanEventEmitter } from './events.js';
@@ -97,6 +97,10 @@ export interface UnifiedSnapshot {
    *  page assembles itself in the browser is a comparison between the two, and
    *  neither one alone can answer it. */
   initialHtml?: string;
+  /** The rendered HTML before any consent gesture; see `PropertySnapshot.preConsentHtml`. */
+  preConsentHtml?: string;
+  /** Consent-UI findings of the capture; `cookies` and `networkResources` are pre-consent. */
+  consent?: ConsentCapture;
   /** Response headers as captured, lower-cased keys, when available. */
   headers?: Record<string, string>;
   /** Cookies observed during capture, when available. */
@@ -165,6 +169,12 @@ export interface Finding {
   regulatoryMapping?: RegulatoryRef[];
   fingerprint?: string;
   confidence?: number;
+  /** Opening markup of the offending element, trimmed (at most 300 characters). */
+  snippet?: string;
+  /** Link to the rule's public documentation, where the library provides one. */
+  helpUrl?: string;
+  /** What to change, as the rule library words it (the failure summary). */
+  howToFix?: string;
   /**
    * True when the rule library reported this as a needs-manual-review candidate
    * (e.g. axe-core's `incomplete` bucket) rather than a definite violation. The
