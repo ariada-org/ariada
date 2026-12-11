@@ -97,7 +97,6 @@ for (const g of picked) {
           n.pixels = await pixels(png);
           const m = info.color.match(/\d+(\.\d+)?/g)?.map(Number) || [0, 0, 0];
           const text = m.slice(0, 3);
-          const dom = n.pixels.top.filter((t) => ratio(t.rgb, text) > 1.01);
           n.measuredRatio = n.pixels.top.length ? Math.min(...n.pixels.top.slice(0, 1).map((t) => ratio(t.rgb, text))) : null;
           n.measuredNote = 'ratio of computed text colour vs the most frequent rendered pixel colour in the element box';
         }

@@ -945,7 +945,13 @@ function extractStatement(html: string, acc: FeatureSink): void {
  * content is ignored: ids there are not part of the rendered document.
  */
 function extractParsing(html: string, acc: FeatureSink): void {
-  const rendered = html.replaceAll(/<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi, '');
+  // Repeat until stable so nested or overlapping blocks cannot leave a tag behind.
+  let rendered = html;
+  let previous: string;
+  do {
+    previous = rendered;
+    rendered = rendered.replaceAll(/<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi, '');
+  } while (rendered !== previous);
   const seen = new Set<string>();
   for (const { attrs } of findHtmlOpeningTags(rendered)) {
     const id = (getHtmlAttribute(attrs, 'id') ?? '').trim();

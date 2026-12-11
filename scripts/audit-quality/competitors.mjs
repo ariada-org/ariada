@@ -62,12 +62,25 @@ const impl = { axe, pa11y, lighthouse, ibm };
 for (const t of tools) {
   for (const p of pages) {
     const f = path.join(outDir, `${t}__${slug(p.url)}.json`);
-    if (fs.existsSync(f)) continue;
+    let fd;
+    try {
+      fd = fs.openSync(f, 'wx'); // claim the output file; skip pages already done
+    } catch {
+      continue;
+    }
     try {
       const r = await impl[t](p.url);
-      fs.writeFileSync(f, JSON.stringify({ tool: t, ...p, ...r }, null, 1));
+      fs.writeSync(fd, JSON.stringify({ tool: t, ...p, ...r }, null, 1));
+      fs.closeSync(fd);
+      fd = undefined;
       console.log('ok', t, p.url, r.rows.length);
-    } catch (e) { console.log('FAIL', t, p.url, String(e.message).slice(0, 150)); }
+    } catch (e) {
+      console.log('FAIL', t, p.url, String(e.message).slice(0, 150));
+      if (fd !== undefined) {
+        fs.closeSync(fd);
+        fs.unlinkSync(f); // let a later run retry this page
+      }
+    }
   }
 }
 process.exit(0);
