@@ -38,7 +38,7 @@ import Base from "../layouts/Base.astro";
 
   <section aria-labelledby="install-heading">
     <h2 id="install-heading">Install</h2>
-    <pre><code>pnpm add -D @ariada-org/wcag-rules-extended axe-core</code></pre>
+    <pre tabindex="0"><code>pnpm add -D @ariada-org/wcag-rules-extended axe-core</code></pre>
     <p>
       <code>axe-core</code> is a peer dependency &mdash; this package
       does not bundle it.
@@ -47,7 +47,7 @@ import Base from "../layouts/Base.astro";
 
   <section aria-labelledby="use-heading">
     <h2 id="use-heading">Use</h2>
-    <pre><code>import axe from "axe-core";
+    <pre tabindex="0"><code>import axe from "axe-core";
 import &#123; addEaaRules &#125; from "@ariada-org/wcag-rules-extended";
 
 addEaaRules(axe);

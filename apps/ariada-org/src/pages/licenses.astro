@@ -51,10 +51,10 @@ import Base from "../layouts/Base.astro";
     <p>
       Sixteen MUST-OSS packages: thirteen EUPL-1.2, three MIT, one
       dual EUPL-1.2 + CC0-1.0. Six HYBRID packages ship their
-      commodity-outer surface under EUPL-1.2 (with the proprietary
-      algorithmic core retained as separate closed code).
+      commodity-outer surface under EUPL-1.2 (further layers are not part
+      of this release).
     </p>
-    <div class="table-scroll">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table">
       <table>
         <thead>
           <tr>
@@ -111,7 +111,7 @@ import Base from "../layouts/Base.astro";
             <td><code>core-playwright</code></td>
             <td>EUPL-1.2</td>
             <td>Node + Chrome DevTools Protocol adapter</td>
-            <td>Commodity orchestration glue; no proprietary inner surface</td>
+            <td>Commodity orchestration glue</td>
           </tr>
           <tr>
             <td><code>cli</code></td>
@@ -123,7 +123,7 @@ import Base from "../layouts/Base.astro";
             <td><code>design-plugin-scaffolds</code></td>
             <td>EUPL-1.2</td>
             <td>Figma / UXP / Sketch plugin scaffolds</td>
-            <td>Design-tool integration scaffolds; the closed colour-suggestion engine ships as a separate proprietary component</td>
+            <td>Design-tool integration scaffolds</td>
           </tr>
           <tr>
             <td>L0-mindset-framework</td>
@@ -147,13 +147,13 @@ import Base from "../layouts/Base.astro";
             <td><code>embed-badge</code></td>
             <td>MIT</td>
             <td>Web Component for embedding scan badges</td>
-            <td>Commodity embed convention &mdash; MIT removes friction for downstream sites; trademark in badge artwork stays proprietary</td>
+            <td>Commodity embed convention &mdash; MIT removes friction for downstream sites; the badge artwork trademark is reserved</td>
           </tr>
           <tr>
             <td><code>scan-agent</code></td>
             <td>MIT</td>
             <td>Commodity viz helpers</td>
-            <td>Visualisation-library helpers; MIT for maximum integration reach (the character-renderer algorithm is a separate closed component, not these helpers)</td>
+            <td>Visualisation-library helpers; MIT for maximum integration reach</td>
           </tr>
           <tr>
             <td><code>test-fixtures</code></td>
@@ -168,10 +168,8 @@ import Base from "../layouts/Base.astro";
       The six HYBRID commodity-outer packages (AI authorship attribution,
       multi-domain scanner, Scan-flow visualisation, HAES ledger,
       CI differential gate, and the regulatory-context MCP server) inherit
-      EUPL-1.2 on their published OSS surface; the closed algorithmic cores
-      are not distributed as packages and carry no SPDX identifier on this
-      site. See <a href="/architecture#matrix-heading">the component
-      matrix</a> for the OSS / closed boundary per HYBRID component.
+      EUPL-1.2. See <a href="/architecture#matrix-heading">the component
+      matrix</a> for each HYBRID component.
     </p>
   </section>
 
@@ -198,11 +196,9 @@ import Base from "../layouts/Base.astro";
         narrower than Apache-2.0 &sect;3's enumerated grant
         (&laquo;make, use, sell, offer to sell, have made, import&raquo;)
         &mdash; OSS users get full patent peace for what they actually
-        do with the OSS code; commercial competitors cannot use a
-        downstream fork as a back-door license to commercialise
-        techniques covered by the closed cores. See
+        do with the OSS code. See
         <a href="/patents">/patents</a>
-        for the full OSS/closed boundary and the non-assertion pledge.
+        for the non-assertion pledge.
       </li>
       <li>
         <strong>EU Commission endorsement + public-sector procurement
@@ -255,8 +251,8 @@ import Base from "../layouts/Base.astro";
         with EUPL-1.2 reciprocity obligations. The patent-peace
         consideration that drove the EUPL-1.2 default for the
         compliance pipeline does not apply here &mdash; none of the
-        three packages implements any proprietary inventive
-        concept. Logo and wordmark files are <strong>not</strong>
+        three packages implements any inventive
+        concept reserved by our patents. Logo and wordmark files are <strong>not</strong>
         included in the MIT distributions; see
         <a href="/architecture#trademark-heading">trademark notice</a>.
       </li>
@@ -366,7 +362,7 @@ import Base from "../layouts/Base.astro";
   <section aria-labelledby="links-heading">
     <h2 id="links-heading">Related pages</h2>
     <ul>
-      <li><a href="/architecture">System architecture</a> &mdash; the OSS / HYBRID / closed component map</li>
+      <li><a href="/architecture">System architecture</a> &mdash; the OSS / HYBRID component map</li>
       <li><a href="/patents">Patent status</a> &mdash; our filed IP positions and the EUPL-1.2 Article 2 patent peace</li>
       <li><a href="/legal/patent-peace">Patent non-assertion pledge</a> &mdash; the canonical, binding pledge for OSS users</li>
       <li><a href="/about">About</a> &mdash; maintainer and stewardship statement</li>
