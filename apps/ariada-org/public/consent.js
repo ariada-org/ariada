@@ -13,8 +13,8 @@
  *    trap, no focus steal on first paint. It is reopened from the footer "Cookie settings" button.
  *
  * Author: Alexander Brichkin (Agonist Development AB), 2026-12-11.
- * Same script as the ariada.ai family (ariada-ai/core, apps/_shared/consent/consent.js);
- * keep the two in step when one changes.
+ * Shared consent logic of the Ariada sites (Consent Mode v2, default denied);
+ * keep the copies in step when one changes.
  */
 (function () {
   "use strict";
