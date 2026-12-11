@@ -34,6 +34,8 @@ import {
   RULE_CBF_REQUEST,
   RULE_DP_PRETICKED,
   RULE_NO_BANNER,
+  STRICTLY_NECESSARY_COOKIES,
+  isStrictlyNecessaryCookie,
   privacyDomain,
 } from '../src/domains/privacy.js';
 import { createSharedWalker } from '../src/shared-walker.js';
@@ -743,7 +745,7 @@ describe('Privacy DomainModule contract conformance', () => {
     const walker2 = await createSharedWalker({ snapshot: snap, domains: [privacyDomain] });
     const findings1 = privacyDomain.evaluate(walker1.features);
     const findings2 = privacyDomain.evaluate(walker2.features);
-    expect(findings1.map((f) => f.id).sort()).toEqual(findings2.map((f) => f.id).sort());
+    expect(findings1.map((f) => f.id).sort((odin, drugoy) => odin.localeCompare(drugoy, 'en'))).toEqual(findings2.map((f) => f.id).sort((odin, drugoy) => odin.localeCompare(drugoy, 'en')));
   });
 
   it('every finding has a non-empty regulatoryMapping', async () => {
@@ -787,5 +789,65 @@ describe('Privacy DomainModule contract conformance', () => {
     );
     const result = await createSharedWalker({ snapshot: snap, domains: [privacyDomain] });
     expect(result.traversalCount).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Strictly necessary cookie exemption (ePrivacy Art. 5(3); WP194; PTS)
+// ---------------------------------------------------------------------------
+
+describe('privacy: strictly necessary cookies are exempt', () => {
+  const exemptNames = [
+    'ASP.NET_SessionId', 'PHPSESSID', 'JSESSIONID', 'ASPSESSIONIDQQQTCDAB', 'connect.sid',
+    'XSRF-TOKEN', 'csrftoken', '__RequestVerificationToken_L0FwcA2',
+    'AWSALB', 'AWSALBCORS', 'ARRAffinity', 'ARRAffinitySameSite', 'BIGipServerpool_web',
+    '__cf_bm', 'cf_clearance', '__cflb',
+    'CookieConsent', 'OptanonConsent', 'OptanonAlertBoxClosed', 'cookieyes-consent',
+    'CookieScriptConsent', 'didomi_token',
+  ];
+  const bannerHtml = '<html><body><div>Cookie settings</div></body></html>';
+
+  it.each(exemptNames)('%s produces no privacy-cbf-cookie finding', async (name) => {
+    const snap = makeSnap({ url: 'http://test.local/', cookies: [{ name, value: 'x' }] }, bannerHtml);
+    expect(await findingsForRule(snap, RULE_CBF_COOKIE)).toHaveLength(0);
+  });
+
+  it('every listed name is recognised by isStrictlyNecessaryCookie', () => {
+    for (const name of exemptNames) expect(isStrictlyNecessaryCookie(name)).toBe(true);
+    expect(STRICTLY_NECESSARY_COOKIES.length).toBeGreaterThan(0);
+  });
+
+  it.each(['_ga', '_gid', '_gcl_au', '_fbp', 'ph_phc_abc_posthog', '_hjSessionUser_123', 'my_unknown_cookie', '_session'])(
+    '%s is still flagged',
+    async (name) => {
+      const snap = makeSnap({ url: 'http://test.local/', cookies: [{ name, value: 'x' }] }, bannerHtml);
+      const findings = await findingsForRule(snap, RULE_CBF_COOKIE);
+      expect(findings.some((f) => f.id === `${RULE_CBF_COOKIE}-${name}`)).toBe(true);
+    },
+  );
+
+  it('mixed set: only the non-exempt cookie is flagged', async () => {
+    const snap = makeSnap(
+      { url: 'http://test.local/', cookies: [{ name: 'ASP.NET_SessionId', value: 'a' }, { name: '_ga', value: 'b' }] },
+      bannerHtml,
+    );
+    const findings = await findingsForRule(snap, RULE_CBF_COOKIE);
+    expect(findings.map((f) => f.id)).toEqual([`${RULE_CBF_COOKIE}-_ga`]);
+  });
+
+  it('no banner plus only PHPSESSID produces no privacy-no-banner', async () => {
+    const snap = makeSnap(
+      { url: 'http://test.local/', cookies: [{ name: 'PHPSESSID', value: 'a' }] },
+      '<html><body><p>Hello world.</p></body></html>',
+    );
+    expect(await findingsForRule(snap, RULE_NO_BANNER)).toHaveLength(0);
+  });
+
+  it('no banner plus PHPSESSID and _ga still produces privacy-no-banner', async () => {
+    const snap = makeSnap(
+      { url: 'http://test.local/', cookies: [{ name: 'PHPSESSID', value: 'a' }, { name: '_ga', value: 'b' }] },
+      '<html><body><p>Hello world.</p></body></html>',
+    );
+    expect(await findingsForRule(snap, RULE_NO_BANNER)).toHaveLength(1);
   });
 });

@@ -40,7 +40,7 @@ export function captureSnapshot(doc: Document, opts: CaptureSnapshotOptions): Pr
     };
   });
 
-  const html = doc.documentElement?.outerHTML ?? '';
+  const html = serialiseWithoutSecrets(doc);
 
   return {
     scanId: opts.scanId,
@@ -115,9 +115,24 @@ function readCookies(doc: Document): Array<{ name: string; value: string }> {
     const eq = pair.indexOf('=');
     if (eq <= 0) continue;
     const name = pair.slice(0, eq).trim();
-    if (name) out.push({ name, value: pair.slice(eq + 1).trim() });
+    if (name) // Only the name is read by the rules; the value is deliberately dropped.
+    out.push({ name, value: '' });
   }
   return out;
+}
+
+/**
+ * Serialise the page for scanning, with the typed values of password and hidden
+ * fields blanked in a copy. No rule reads them, and they are where tokens live.
+ */
+function serialiseWithoutSecrets(doc: Document): string {
+  const root = doc.documentElement;
+  if (!root) return '';
+  const copy = root.cloneNode(true) as Element;
+  for (const field of Array.from(copy.querySelectorAll('input[type="password" i], input[type="hidden" i]'))) {
+    field.removeAttribute('value');
+  }
+  return copy.outerHTML;
 }
 
 /**

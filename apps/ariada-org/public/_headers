@@ -1,9 +1,10 @@
 # Cloudflare Pages — security and caching headers for ariada.org.
 #
-# Opensource minimalism: NO third-party trackers, NO analytics, NO inline
-# event handlers. Astro emits no inline JavaScript at runtime for this
-# build (we use only inline CSS via inlineStylesheets: 'always'). The CSP
-# allows inline styles for the inlined stylesheet only.
+# Opensource minimalism: no advertising, no trackers, no inline event
+# handlers. The only third party is Google Analytics 4, loaded by
+# /consent.js after the visitor accepts (Consent Mode v2, default denied,
+# advertising signals denied for ever; see /privacy). The CSP allows inline
+# styles for the inlined stylesheet only.
 
 /*
   X-Content-Type-Options: nosniff
@@ -13,7 +14,7 @@
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   Cross-Origin-Opener-Policy: same-origin
   X-DNS-Prefetch-Control: off
-  Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' mailto:; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: https://*.google-analytics.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' mailto:; object-src 'none'; upgrade-insecure-requests
 
 # Long-lived cache for hashed assets emitted by Astro under /_assets/
 /_assets/*
