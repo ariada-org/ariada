@@ -8,7 +8,8 @@
  * set. Advertising signals stay denied for ever. The banner sits in the page
  * flow (no overlay) and is rendered visible so the first paint does not shift;
  * the script hides it for a visitor who already chose or who sends Global
- * Privacy Control, and the noscript rule hides it without JavaScript.
+ * Privacy Control; the noscript rule that hides it without JavaScript is in
+ * the layout head (a noscript style is not valid inside body).
  *
  * Author: Alexander Brichkin (Agonist Development AB), 2026-12-11.
  */
@@ -34,7 +35,6 @@ const { gaId } = Astro.props;
   </div>
 </div>
 <script is:inline src="/consent.js" defer></script>
-<noscript><style>.consent { display: none; }</style></noscript>
 
 <style is:global>
   .consent {
