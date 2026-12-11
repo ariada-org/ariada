@@ -129,6 +129,9 @@ function mapViolations(violations: AxeViolation[], scanId: string, needsReview: 
         // Needs-review findings carry lower confidence than definite violations.
         confidence: needsReview ? 0.5 : 1,
         ...(needsReview ? { needsReview: true } : {}),
+        ...(node.html ? { snippet: node.html.replace(/\s+/g, ' ').trim().slice(0, 300) } : {}),
+        ...(v.helpUrl ? { helpUrl: v.helpUrl } : {}),
+        ...(node.failureSummary ? { howToFix: node.failureSummary.replace(/\s+/g, ' ').trim().slice(0, 400) } : {}),
       });
     }
   }

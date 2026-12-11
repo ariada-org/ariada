@@ -22,6 +22,27 @@ describe('mapAxeResults', () => {
     expect(findings[0]?.needsReview ?? false).toBe(false);
   });
 
+  it('carries the element markup, the rule documentation link and the fix text onto the finding', () => {
+    const findings = mapAxeResults(
+      {
+        violations: [
+          {
+            id: 'image-alt',
+            impact: 'critical',
+            tags: ['wcag2a', 'wcag111'],
+            helpUrl: 'https://dequeuniversity.com/rules/axe/4.10/image-alt',
+            nodes: [{ target: ['img.hero'], html: '<img  class="hero"\n src="a.jpg">', failureSummary: 'Fix any of the following:\n  Element does not have an alt attribute' }],
+          },
+        ],
+        incomplete: [],
+      },
+      'scan-1',
+    );
+    expect(findings[0]?.snippet).toBe('<img class="hero" src="a.jpg">');
+    expect(findings[0]?.helpUrl).toBe('https://dequeuniversity.com/rules/axe/4.10/image-alt');
+    expect(findings[0]?.howToFix).toBe('Fix any of the following: Element does not have an alt attribute');
+  });
+
   it('surfaces axe incomplete items as findings flagged needs-review (recovers dropped contrast)', () => {
     const findings = mapAxeResults(
       {
