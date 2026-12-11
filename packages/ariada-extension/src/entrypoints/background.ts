@@ -11,6 +11,7 @@
 
 import type { PropertySnapshot } from '@ariada-org/core-engine';
 
+import { isTrustedSender } from '../lib/trust.js';
 import { CAPTURE_REQUEST } from '../lib/messages.js';
 
 // Open the side panel for the clicked tab.
@@ -30,8 +31,8 @@ interface CaptureRequest {
   tabId: number;
 }
 
-chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
-  if (!isCaptureRequest(message)) return false;
+chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (!isTrustedSender(sender, chrome.runtime.id) || !isCaptureRequest(message)) return false;
   captureTab(message.tabId)
     .then((snapshot) => sendResponse({ kind: 'capture_result', snapshot }))
     .catch((err: unknown) =>

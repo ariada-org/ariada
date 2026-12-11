@@ -76,7 +76,7 @@ function onAdd(r: Refs): void {
     r.cliHint.textContent = `Run \`ariada extension add ${value.trim()}\` in your terminal, then reload the extension.`;
     r.cliHint.hidden = false;
   } else {
-    r.feedback.textContent = `"${value.trim()}" will load in a sandbox and cannot access Chrome APIs or your browsing data.`;
+    r.feedback.textContent = `"${value.trim()}" is a valid local file, but running local modules is not available yet in this version.`;
     r.cliHint.hidden = true;
   }
 }

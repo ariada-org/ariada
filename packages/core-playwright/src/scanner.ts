@@ -16,47 +16,17 @@ import { ulid } from 'ulid';
 import { createA11yAnalyzer } from './a11y-analyzer.js';
 import { createPlaywrightBoundingBoxResolver } from './bbox-resolver.js';
 import { launchBrowser } from './cdp.js';
+import {
+  acceptConsent,
+  applyPreConsent,
+  capturePreConsent,
+  readCookies,
+  settleNetwork,
+} from './consent.js';
 import { guardedGoto } from './guarded-nav.js';
 import { createLogger } from './logger.js';
 import { fetchOriginArtifacts } from './origin-artifacts.js';
 import { captureSnapshot } from './snapshot.js';
-
-// Consent-overlay accept buttons for English and the Nordic languages
-// (Finnish, Swedish, Norwegian, Danish). Best-effort: a missing or
-// unclickable button is ignored.
-const CONSENT_ACCEPT_SELECTORS = [
-  '#onetrust-accept-btn-handler',
-  'button:has-text("Godkänn alla")',
-  'button:has-text("Tillåt alla")',
-  'button:has-text("Acceptera alla")',
-  'button:has-text("Godkänn")',
-  'button:has-text("Accept all")',
-  'button:has-text("Accept All")',
-  'button:has-text("Accept")',
-  'button[aria-label*="accept" i]',
-];
-
-/**
- * Let a single-page app render past `load`, then dismiss a cookie-consent
- * overlay, so the captured DOM is the real page rather than a near-empty shell
- * behind a consent wall. Every step is best-effort and never throws — capture
- * must proceed even if the site never goes network-idle or has no consent UI.
- */
-async function settlePage(page: Page, timeoutMs: number): Promise<void> {
-  await page
-    .waitForLoadState('networkidle', { timeout: Math.min(timeoutMs, 10_000) })
-    .catch(() => undefined);
-  for (const selector of CONSENT_ACCEPT_SELECTORS) {
-    const button = page.locator(selector).first();
-    const visible = await button.isVisible({ timeout: 400 }).catch(() => false);
-    if (visible) {
-      await button.click({ timeout: 1500 }).catch(() => undefined);
-      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => undefined);
-      break;
-    }
-  }
-  await page.waitForTimeout(1200);
-}
 
 /**
  * Main orchestrator. One browser navigation; UnifiedSnapshot captured once;
@@ -102,7 +72,11 @@ export async function capture(url: string, opts: ScanOptions = {}): Promise<Unif
       timeoutMs,
       ...(opts.allowPrivate === true ? { allowPrivate: true } : {}),
     });
-    await settlePage(handle.page, timeoutMs);
+    // Phase 1 — pre-consent: settle, then freeze cookies / network / HTML.
+    await settleNetwork(handle.page, timeoutMs);
+    const pre = await capturePreConsent(handle.page, collected.resources);
+    // Phase 2 — consent: accept so the DOM snapshot sees the real page.
+    const consentOutcome = await acceptConsent(handle.page);
 
     const analyzers = opts.analyzers ?? loadDefaultAnalyzers();
     const runAxe = makeAxeRunner(scanId, url, analyzers, logger);
@@ -112,7 +86,13 @@ export async function capture(url: string, opts: ScanOptions = {}): Promise<Unif
       ...(opts.screenshot === false ? { screenshot: false } : {}),
       ...(runAxe ? { runAxe } : {}),
     });
-    snapshot.networkResources = collected.resources();
+    applyPreConsent(
+      snapshot,
+      pre,
+      consentOutcome,
+      collected.resources(),
+      consentOutcome.clicked ? await readCookies(handle.page) : pre.cookies,
+    );
     snapshot.headers = collected.mainHeaders();
     // Спросить у источника про его собственные файлы. До этого их не спрашивал
     // никто: поле было объявлено, один разборщик его читал, и ни один путь не
@@ -147,7 +127,11 @@ async function runScan(url: string, opts: ScanOptions): Promise<ScanResult> {
       timeoutMs,
       ...(opts.allowPrivate === true ? { allowPrivate: true } : {}),
     });
-    await settlePage(handle.page, timeoutMs);
+    // Phase 1 — pre-consent: settle, then freeze cookies / network / HTML.
+    await settleNetwork(handle.page, timeoutMs);
+    const pre = await capturePreConsent(handle.page, collected.resources);
+    // Phase 2 — consent: accept so the DOM snapshot sees the real page.
+    const consentOutcome = await acceptConsent(handle.page);
 
     const analyzers = opts.analyzers ?? loadDefaultAnalyzers();
 
@@ -158,7 +142,13 @@ async function runScan(url: string, opts: ScanOptions): Promise<ScanResult> {
       url,
       ...(opts.screenshot === false ? { screenshot: false } : {}),
     });
-    snapshot.networkResources = collected.resources();
+    applyPreConsent(
+      snapshot,
+      pre,
+      consentOutcome,
+      collected.resources(),
+      consentOutcome.clicked ? await readCookies(handle.page) : pre.cookies,
+    );
     snapshot.headers = collected.mainHeaders();
     if (initialHtml) snapshot.initialHtml = initialHtml;
     const artifactsOrch = await fetchOriginArtifacts(handle.page, url, timeoutMs);

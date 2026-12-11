@@ -97,6 +97,7 @@ const F = {
   FOOTER_NO_A11Y_LINK: 'a11y:footer-no-a11y-link',
   STATEMENT_NO_PUBDATE: 'a11y:statement-no-publication-date',
   NO_SKIP_LINK: 'a11y:no-skip-link',
+  DUPLICATE_ID: 'a11y:duplicate-id',
   STATEMENT_NO_STANDARD: 'a11y:statement-no-standard-reference',
 
   // transport
@@ -136,6 +137,7 @@ const REG = {
   WCAG_326: r(['WCAG', 'SC 3.2.6'], [EN, '12.1.1']),
   WCAG_331: r(['WCAG', 'SC 3.3.1'], [EN, '9.3.3.1']),
   WCAG_332: r(['WCAG', 'SC 3.3.2'], [EN, '9.3.3.2']),
+  WCAG_411: r(['WCAG', 'SC 4.1.1'], [EN, '9.4.1.1']),
   WCAG_412: r(['WCAG', 'SC 4.1.2'], [EN, '9.4.1.2']),
   WCAG_413: r(['WCAG', 'SC 4.1.3'], [EN, '9.4.1.3']),
   EN_1211: r([EN, '12.1.1']),
@@ -244,6 +246,79 @@ function viewportDirective(content: string, directive: string): string | undefin
 // ---------------------------------------------------------------------------
 // Helper: detect Nordic-language page
 // ---------------------------------------------------------------------------
+
+/** The text a reader sees: no scripts, styles, svg, templates, noscript or tags. */
+function visibleText(html: string): string {
+  return stripHtmlTags(html.replaceAll(/<(script|style|svg|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, ' '));
+}
+
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const TAG_RE = /<(\/?)([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
+const OWN_LANG_RE = /(?:^|\s)(?:xml:)?lang\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
+
+/**
+ * Drop every element that declares its own non-empty `lang`, with all it contains
+ * (WCAG 3.1.2 Language of Parts): a native language name or a quoted foreign
+ * phrase is in another language on purpose, and says nothing about the page's.
+ */
+function withoutLangParts(html: string): string {
+  let out = '';
+  let last = 0;
+  let skipTag: string | null = null;
+  let depth = 0;
+  for (const m of html.matchAll(TAG_RE)) {
+    const idx = m.index ?? 0;
+    const closing = m[1] === '/';
+    const name = (m[2] ?? '').toLowerCase();
+    const attrs = m[3] ?? '';
+    if (skipTag === null) {
+      const lang = OWN_LANG_RE.exec(attrs);
+      const own = ((lang?.[1] ?? lang?.[2] ?? lang?.[3]) ?? '').trim();
+      if (!closing && own !== '' && !VOID_TAGS.has(name) && !attrs.trimEnd().endsWith('/')) {
+        out += html.slice(last, idx);
+        skipTag = name;
+        depth = 1;
+        last = idx + m[0].length;
+      }
+    } else if (name === skipTag && !VOID_TAGS.has(name)) {
+      depth += closing ? -1 : 1;
+      if (depth === 0) {
+        skipTag = null;
+        last = idx + m[0].length;
+      }
+    }
+  }
+  return skipTag === null ? out + html.slice(last) : out;
+}
+
+const NORDIC_ONLY_WORDS = new Set(['och', 'att', 'det', 'som', 'för', 'är', 'inte', 'har', 'med', 'till', 'på', 'av', 'den', 'ett', 'om', 'kan', 'vi', 'du', 'ditt', 'din', 'dina', 'mitt', 'logga', 'välkommen', 'og', 'ikke', 'jeg', 'er', 'til', 'på', 'og', 'ja', 'että', 'ei', 'on', 'ja']);
+
+/** True when the text reads as Swedish, Danish or Norwegian: Nordic function words outnumber English ones. */
+function readsAsNordic(text: string): boolean {
+  const words = text.toLowerCase().match(/[a-zåäöæøü]+/g) ?? [];
+  let nordic = 0;
+  let english = 0;
+  for (const w of words) {
+    if (NORDIC_ONLY_WORDS.has(w) && w !== 'on' && w !== 'er' && w !== 'om' && w !== 'den') nordic += 1;
+    if (ENGLISH_STOPWORDS.has(w)) english += 1;
+  }
+  return nordic >= 5 && nordic > english;
+}
+
+const ENGLISH_STOPWORDS = new Set(['the', 'and', 'of', 'to', 'is', 'in', 'that', 'it', 'for', 'with', 'are', 'this', 'you', 'your', 'on', 'be', 'as', 'at', 'by', 'from']);
+const NORDIC_STOPWORDS = new Set(['och', 'att', 'det', 'som', 'för', 'är', 'en', 'ett', 'av', 'på', 'med', 'till', 'den', 'inte', 'har', 'om', 'og', 'er', 'ikke', 'jeg', 'til', 'på', 'og', 'ja', 'on', 'ei', 'että', 'ja', 'se']);
+
+/** True when the text reads as English: several English function words, hardly any Nordic ones. */
+function looksEnglish(text: string): boolean {
+  const words = text.toLowerCase().match(/[a-zåäöæøü]+/g) ?? [];
+  let english = 0;
+  let nordic = 0;
+  for (const w of words) {
+    if (ENGLISH_STOPWORDS.has(w)) english += 1;
+    if (NORDIC_STOPWORDS.has(w) && w !== 'on' && w !== 'en') nordic += 1;
+  }
+  return english >= 4 && english >= nordic * 2 && english / Math.max(words.length, 1) > 0.12;
+}
 
 function isNordicPage(html: string): boolean {
   const htmlTag = findHtmlOpeningTags(html, ['html'])[0];
@@ -441,18 +516,30 @@ function extractBanking(html: string, acc: FeatureSink): void {
     .toLowerCase()
     .split('-')[0] ?? '';
   const bodyText = extractFirstElementContent(html, 'body') ?? html;
-  if (pageLang === 'en' && hasNordicCharacter(bodyText)) {
+  // Judge the words people read, not the markup: a Nordic letter in a name or in
+  // inline script/CSS does not make a page Swedish. The page counts as Nordic
+  // when its running text is mostly Nordic function words.
+  if (pageLang === 'en' && readsAsNordic(visibleText(withoutLangParts(bodyText)))) {
     setDocFlag(acc, F.LANG_MISMATCH);
   }
 
   // ariada/banking/locale-fallback
   if (isNordicPage(html)) {
+    // Containers that declare their own language: a paragraph inside one has an
+    // override already (a cookie dialog with lang="en", a translated block).
+    const langContainers = findHtmlElements(html, ['div', 'section', 'article', 'aside', 'main', 'form', 'header', 'footer', 'nav', 'ul', 'li', 'span', 'td', 'dialog'])
+      .filter(({ attrs }) => (getHtmlAttribute(attrs, 'lang') ?? '').trim().length > 0)
+      .map(({ body }) => body);
     for (const { attrs, body } of findHtmlElements(html, ['p'])) {
       const pText = stripHtmlTags(body).trim();
       if (pText.length < 80 || hasHtmlAttribute(attrs, 'lang')) continue;
+      if (langContainers.some((c) => c.includes(body))) continue;
       if (hasNordicCharacter(pText)) continue;
       const asciiRatio = printableAsciiCount(pText) / pText.length;
-      if (asciiRatio > 0.85) {
+      // Plain ASCII is not evidence of another language: a Swedish, Danish or
+      // Norwegian paragraph often has no å, ä, ö, æ or ø. The block counts as
+      // foreign only when it reads as English.
+      if (asciiRatio > 0.85 && looksEnglish(pText)) {
         setDocFlag(acc, F.LOCALE_FALLBACK);
         break;
       }
@@ -588,13 +675,18 @@ function extractCheckout(html: string, acc: FeatureSink): void {
   }
 
   // ariada/checkout/error-identification
-  for (const { attrs, body } of findHtmlElements(html, ['div', 'span', 'p'])) {
-    const content = stripHtmlTags(body).trim();
-    if (!htmlAttributeIncludesAny(attrs, 'class', ['error']) || content.length === 0) continue;
-    const hasAnnounce = hasHtmlAttribute(attrs, 'aria-live') || attrEquals(attrs, 'role', 'alert');
-    if (!hasAnnounce) {
-      setDocFlag(acc, F.ERROR_NO_ANNOUNCE);
-      break;
+  // Only inside a checkout form: a class name containing "error" elsewhere
+  // (a static "Obligatoriskt" hint, a template class) is not a checkout error.
+  errorScan: for (const { attrs: formAttrs, body: formBody } of formElements) {
+    if (!isCheckoutForm(formAttrs)) continue;
+    for (const { attrs, body } of findHtmlElements(formBody, ['div', 'span', 'p'])) {
+      const content = stripHtmlTags(body).trim();
+      if (!htmlAttributeIncludesAny(attrs, 'class', ['error']) || content.length === 0) continue;
+      const hasAnnounce = hasHtmlAttribute(attrs, 'aria-live') || attrEquals(attrs, 'role', 'alert');
+      if (!hasAnnounce) {
+        setDocFlag(acc, F.ERROR_NO_ANNOUNCE);
+        break errorScan;
+      }
     }
   }
 
@@ -728,10 +820,17 @@ function extractEbooks(html: string, acc: FeatureSink): void {
   }
 
   // ariada/ebooks/reading-content-has-lang
+  // lang is inherited (WCAG 3.1.1, H57): a reading area passes when it, or the
+  // document element above it, declares a language. Only a page whose <html>
+  // has no lang can leave an <article> without one.
+  const htmlTag = findHtmlOpeningTags(html, ['html'])[0];
+  const htmlLang = htmlTag ? (getHtmlAttribute(htmlTag.attrs, 'lang') ?? '') : '';
   for (const { attrs, tagName } of findHtmlOpeningTags(html, ['article', 'div'])) {
     const isReadingArea = tagName === 'article' || attrEquals(attrs, 'role', 'document');
     if (!isReadingArea) continue;
-    const hasValidLang = (getHtmlAttribute(attrs, 'lang') ?? '').trim().length > 0;
+    const hasValidLang =
+      (getHtmlAttribute(attrs, 'lang') ?? '').trim().length > 0 ||
+      (getHtmlAttribute(attrs, 'lang') === undefined && htmlLang.trim().length > 0);
     if (!hasValidLang) {
       setDocFlag(acc, F.READING_NO_LANG);
       break;
@@ -786,19 +885,34 @@ function extractStatement(html: string, acc: FeatureSink): void {
 
   if (hasNavigableStructure) {
     // ariada/statement/page-link-from-footer — applies to ALL pages with navigation
-    const hasA11yLink = links.some(({ attrs }) => {
+    // The link is recognised by its address or by its visible text, because many
+    // CMSs publish the statement under an opaque address such as /link/<id>.aspx.
+    const hasA11yLink = links.some(({ attrs, body }) => {
       const href = getHtmlAttribute(attrs, 'href')?.toLowerCase() ?? '';
-      return href.includes('accessibility') || href.includes('a11y') || href.includes('saavutettav') || (href.includes('tillg') && href.includes('nglighet'));
+      if (href.includes('accessibility') || href.includes('a11y') || href.includes('saavutettav') || (href.includes('tillg') && href.includes('nglighet'))) return true;
+      const text = lowerText(body);
+      return /tillg\S*nglighet\S*redog|redog\S*relse.*tillg|accessibility statement|tillgänglighet|tillganglighet|saavutettavuus|tilgjengelighet|tilgængelighed/.test(text);
     });
     if (!hasA11yLink) {
       setDocFlag(acc, F.FOOTER_NO_A11Y_LINK);
     }
 
     // ariada/statement/skip-link-from-every-page — applies to ALL pages with navigation
-    const hasSkipLink = links.some(({ attrs, body }) =>
-      (getHtmlAttribute(attrs, 'href') ?? '').startsWith('#') &&
-      includesAny(lowerText(body), ['skip', 'hoppa', 'skippe', 'ohita', 'passer', 'hyppää']),
-    );
+    // A skip link is an in-page anchor. Municipal CMSs word it 'Till innehållet',
+    // 'Gå till huvudinnehåll' or 'Hoppa till innehåll', so the check is the
+    // anchor plus the target words rather than one verb. Its position is not
+    // checked: a cookie dialog injected at the top of the body pushes the real
+    // skip link past any fixed count of links (danderyd.se).
+    const hasSkipLink = links.some(({ attrs, body }) => {
+      const href = getHtmlAttribute(attrs, 'href') ?? '';
+      if (!href.startsWith('#') || href === '#') return false;
+      const text = lowerText(body);
+      const cls = `${getHtmlAttribute(attrs, 'class') ?? ''} ${getHtmlAttribute(attrs, 'id') ?? ''}`.toLowerCase();
+      return (
+        includesAny(text, ['skip', 'hoppa', 'skippe', 'ohita', 'passer', 'hyppää', 'till innehåll', 'till huvudinnehåll', 'gå till', 'direkt till', 'main content', 'to content', 'innhold', 'indhold', 'sisältö']) ||
+        includesAny(cls, ['skip', 'skiplink', 'skip-link', 'hoppa'])
+      );
+    });
     if (!hasSkipLink) {
       setDocFlag(acc, F.NO_SKIP_LINK);
     }
@@ -859,6 +973,33 @@ function extractStatement(html: string, acc: FeatureSink): void {
   // ariada/statement/standard-reference
   if (!includesAny(pageText, ['wcag 2.', 'en 301 549', 'web content accessibility guidelines'])) {
     setDocFlag(acc, F.STATEMENT_NO_STANDARD);
+  }
+}
+
+/**
+ * ariada/parsing/duplicate-id (WCAG 4.1.1 Parsing, EN 301 549 9.4.1.1).
+ * WCAG 2.2 removed 4.1.1, but EN 301 549 v3.2.1 - the standard the Swedish
+ * DOS law (2018:1937) points to, via WCAG 2.1 - still has it, and axe-core no
+ * longer runs a duplicate-id rule by default. Script, style and template
+ * content is ignored: ids there are not part of the rendered document.
+ */
+function extractParsing(html: string, acc: FeatureSink): void {
+  // Repeat until stable so nested or overlapping blocks cannot leave a tag behind.
+  let rendered = html;
+  let previous: string;
+  do {
+    previous = rendered;
+    rendered = rendered.replaceAll(/<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi, '');
+  } while (rendered !== previous);
+  const seen = new Set<string>();
+  for (const { attrs } of findHtmlOpeningTags(rendered)) {
+    const id = (getHtmlAttribute(attrs, 'id') ?? '').trim();
+    if (id.length === 0) continue;
+    if (seen.has(id)) {
+      setDocFlag(acc, F.DUPLICATE_ID);
+      return;
+    }
+    seen.add(id);
   }
 }
 
@@ -996,6 +1137,7 @@ const DOC_RULE_SPECS: Record<string, RuleSpec> = {
   [F.STATEMENT_NO_NONCONFORMANCE]: { ruleId: 'ariada/statement/non-conformance-items-listed', severity: 'moderate', message: 'Statement claims partial or non-conformance but does not list specific items', wcag: [], regulatory: REG.EN_1211 },
   [F.FOOTER_NO_A11Y_LINK]: { ruleId: 'ariada/statement/page-link-from-footer', severity: 'serious', message: 'Page has no link to an accessibility statement', wcag: ['3.2.6'], regulatory: REG.WCAG_326 },
   [F.STATEMENT_NO_PUBDATE]: { ruleId: 'ariada/statement/publication-date-present', severity: 'moderate', message: 'Accessibility statement has no publication date in a <time datetime> element', wcag: [], regulatory: REG.EN_1211 },
+  [F.DUPLICATE_ID]: { ruleId: 'ariada/parsing/duplicate-id', severity: 'moderate', message: 'Two or more elements share the same id', wcag: ['4.1.1'], regulatory: REG.WCAG_411 },
   [F.NO_SKIP_LINK]: { ruleId: 'ariada/statement/skip-link-from-every-page', severity: 'moderate', message: 'Page has no skip navigation link', wcag: ['2.4.1'], regulatory: REG.WCAG_241 },
   [F.STATEMENT_NO_STANDARD]: { ruleId: 'ariada/statement/standard-reference', severity: 'minor', message: 'Accessibility statement does not explicitly reference WCAG or EN 301 549', wcag: [], regulatory: REG.EN_1211 },
 
@@ -1051,6 +1193,7 @@ const INTERACTION_FEATURES: InteractionFeatureSpec[] = [
   { key: F.STATEMENT_NO_NONCONFORMANCE, description: 'Statement missing non-conformance list', joinScope: 'document' },
   { key: F.FOOTER_NO_A11Y_LINK, description: 'Page has no accessibility statement link', joinScope: 'document' },
   { key: F.STATEMENT_NO_PUBDATE, description: 'Statement missing publication date', joinScope: 'document' },
+  { key: F.DUPLICATE_ID, description: 'Two or more elements share the same id', joinScope: 'document' },
   { key: F.NO_SKIP_LINK, description: 'Page has no skip navigation link', joinScope: 'document' },
   { key: F.STATEMENT_NO_STANDARD, description: 'Statement missing standard reference', joinScope: 'document' },
   { key: F.BOOKING_NO_TIMEOUT_WARN, description: 'Booking timer has no timeout warning', joinScope: 'document' },
@@ -1206,6 +1349,7 @@ export const accessibilityDomain: DomainModule = {
       extractEbooks(stripped, acc);
       extractStatement(stripped, acc);
       extractTransport(stripped, acc);
+      extractParsing(stripped, acc);
 
       // Carry the full rule-library findings (computed against the live page at
       // capture time) onto a document feature, so the deterministic evaluate can
@@ -1248,11 +1392,42 @@ export const accessibilityDomain: DomainModule = {
 // Private helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * Whether an image has a text alternative, or is marked as not needing one.
+ * Follows axe image-alt and WCAG technique H67: a present alt attribute passes
+ * even when empty (a decorative image), and so do role presentation/none,
+ * aria-hidden, a non-empty aria-label or title, and an aria-labelledby that
+ * points at text. The capture records the resolved aria-labelledby text and an
+ * aria-hidden ancestor under data-ariada-* keys; when a snapshot lacks them
+ * the reference is trusted rather than reported (no false serious finding).
+ */
 function hasAltText(el: ElementHandle): boolean {
   const attributes = el.attributes;
   if (!attributes) return false;
-  for (const [name, value] of Object.entries(attributes)) {
-    if (name.toLowerCase() === 'alt') return value.trim().length > 0;
+  const attrs: Record<string, string> = {};
+  for (const [name, value] of Object.entries(attributes)) attrs[name.toLowerCase()] = value;
+
+  if (attrs['alt'] !== undefined) {
+    // An empty alt is decorative (H67) unless the image is all that names its
+    // link or button; then the control has no accessible name.
+    const soleName =
+      attrs['alt'].trim().length === 0 &&
+      attrs['data-ariada-sole-control-content'] === 'true' &&
+      (attrs['aria-label'] ?? '').trim().length === 0 &&
+      (attrs['title'] ?? '').trim().length === 0 &&
+      (attrs['aria-labelledby'] ?? '').trim().length === 0;
+    return !soleName;
+  }
+  const role = (attrs['role'] ?? '').trim().toLowerCase();
+  if (role === 'presentation' || role === 'none') return true;
+  if ((attrs['aria-hidden'] ?? '').trim().toLowerCase() === 'true') return true;
+  if (attrs['data-ariada-hidden-ancestor'] === 'true') return true;
+  if ((attrs['aria-label'] ?? '').trim().length > 0) return true;
+  if ((attrs['title'] ?? '').trim().length > 0) return true;
+  const labelledby = (attrs['aria-labelledby'] ?? '').trim();
+  if (labelledby.length > 0) {
+    const resolved = attrs['data-ariada-labelledby-text'];
+    return resolved === undefined || resolved.trim().length > 0;
   }
   return false;
 }
