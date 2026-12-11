@@ -437,6 +437,11 @@ describe('ariada/banking/locale-fallback language detection', () => {
     const sv = 'Kommunen erbjuder service till alla invanare och besokare, och vi arbetar varje dag for att information och tjanster ska vara latta att hitta och anvanda for alla som bor har.';
     expect(await ids(sv)).not.toContain('ariada/banking/locale-fallback');
   });
+  it('does not flag an English paragraph inside a container that declares lang="en"', async () => {
+    const en = 'Some of the data collected by this provider is for the purposes of personalization and measuring advertising effectiveness for you.';
+    const html = `<html lang="sv"><body><div lang="en"><p>${en}</p></div></body></html>`;
+    expect((await runDomain(makeSnap(html))).map((f) => f.ruleId)).not.toContain('ariada/banking/locale-fallback');
+  });
   it('still flags an English paragraph on a Swedish page', async () => {
     const en = 'This section is available in English for our international customers, and you will need to provide your details when you are abroad.';
     expect(await ids(en)).toContain('ariada/banking/locale-fallback');

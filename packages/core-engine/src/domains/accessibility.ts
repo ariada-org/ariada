@@ -464,9 +464,15 @@ function extractBanking(html: string, acc: FeatureSink): void {
 
   // ariada/banking/locale-fallback
   if (isNordicPage(html)) {
+    // Containers that declare their own language: a paragraph inside one has an
+    // override already (a cookie dialog with lang="en", a translated block).
+    const langContainers = findHtmlElements(html, ['div', 'section', 'article', 'aside', 'main', 'form', 'header', 'footer', 'nav', 'ul', 'li', 'span', 'td', 'dialog'])
+      .filter(({ attrs }) => (getHtmlAttribute(attrs, 'lang') ?? '').trim().length > 0)
+      .map(({ body }) => body);
     for (const { attrs, body } of findHtmlElements(html, ['p'])) {
       const pText = stripHtmlTags(body).trim();
       if (pText.length < 80 || hasHtmlAttribute(attrs, 'lang')) continue;
+      if (langContainers.some((c) => c.includes(body))) continue;
       if (hasNordicCharacter(pText)) continue;
       const asciiRatio = printableAsciiCount(pText) / pText.length;
       // Plain ASCII is not evidence of another language: a Swedish, Danish or
@@ -831,11 +837,12 @@ function extractStatement(html: string, acc: FeatureSink): void {
     }
 
     // ariada/statement/skip-link-from-every-page — applies to ALL pages with navigation
-    // A skip link is an in-page anchor near the start of the document. Municipal
-    // CMSs word it 'Till innehållet', 'Gå till huvudinnehåll' or 'Hoppa till
-    // innehåll', so the check is the anchor, its position and the target words
-    // rather than one verb.
-    const hasSkipLink = links.slice(0, 10).some(({ attrs, body }) => {
+    // A skip link is an in-page anchor. Municipal CMSs word it 'Till innehållet',
+    // 'Gå till huvudinnehåll' or 'Hoppa till innehåll', so the check is the
+    // anchor plus the target words rather than one verb. Its position is not
+    // checked: a cookie dialog injected at the top of the body pushes the real
+    // skip link past any fixed count of links (danderyd.se).
+    const hasSkipLink = links.some(({ attrs, body }) => {
       const href = getHtmlAttribute(attrs, 'href') ?? '';
       if (!href.startsWith('#') || href === '#') return false;
       const text = lowerText(body);

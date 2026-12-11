@@ -233,6 +233,7 @@ export async function enrichSnapshotWithComputedContrast(
         { name: '__fg', value: { type: 'string', value: hit.fg } },
         { name: '__bg', value: { type: 'string', value: hit.bg } },
         { name: '__large', value: { type: 'boolean', value: hit.large } },
+        { name: '__selector', value: { type: 'string', value: dom.selector } },
         ...(hit.review ? [{ name: '__review', value: { type: 'boolean' as const, value: true } }] : []),
       ],
     });
