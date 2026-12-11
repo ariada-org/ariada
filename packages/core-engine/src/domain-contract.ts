@@ -38,6 +38,31 @@ export interface OriginArtifacts {
 }
 
 /**
+ * What the capture found out about the page's cookie-consent UI, and what the
+ * page did once consent was given.
+ *
+ * `networkResources` and `cookies` on the snapshot are always the PRE-consent
+ * state — what a visitor who has not agreed to anything receives. The post-consent
+ * numbers live here, for information only; no privacy or sustainability rule
+ * should be driven by them.
+ */
+export interface ConsentCapture {
+  /** A consent accept control was visible on the page. */
+  uiFound: boolean;
+  /** The accept control was clicked (the DOM snapshot is post-consent). */
+  clicked: boolean;
+  /** The selector of the control that was clicked, when one was. */
+  selector?: string;
+  /** What the page held after consent, when it was clicked. */
+  postConsent?: {
+    cookieCount: number;
+    requestCount: number;
+    transferredBytes: number;
+    thirdPartyOrigins: readonly string[];
+  };
+}
+
+/**
  * A captured site: the raw HTML, response headers, cookies, accessibility tree,
  * element outline, performance metrics and network log recorded once per scanned
  * page. The one shared walker runs over this snapshot exactly once, regardless of
@@ -63,10 +88,17 @@ export interface PropertySnapshot {
    *  guessing from the rendered page, which is how a short static page came to
    *  be reported as built by script. */
   initialHtml?: string;
+  /** The rendered HTML before any consent gesture, when the capture clicked a
+   *  consent control (so `html` no longer holds the banner). Privacy rules that
+   *  look for a banner read this in preference to `html`. */
+  preConsentHtml?: string;
+  /** Consent-UI findings of the capture; see {@link ConsentCapture}. */
+  consent?: ConsentCapture;
   /** Request/response headers as captured, lower-cased keys. */
   headers: Record<string, string>;
-  /** Cookies observed during capture. */
+  /** Cookies observed during capture — before any consent gesture. */
   cookies: readonly SnapshotCookie[];
+  /** Network log of the capture — before any consent gesture. */
   networkResources: ReadonlyArray<{
     url: string;
     status?: number;
