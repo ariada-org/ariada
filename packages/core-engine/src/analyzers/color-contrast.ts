@@ -107,6 +107,7 @@ interface NodeWithContrast {
   fg: [number, number, number];
   bg: [number, number, number];
   large: boolean;
+  selector: string;
   text: string;
   /** The adapter could not see what is behind the text (image, overlap). */
   review: boolean;
@@ -118,11 +119,13 @@ function readContrastInputs(node: AXNode): NodeWithContrast | null {
   let bgStr: string | undefined;
   let large = false;
   let review = false;
+  let selector = '';
   for (const p of props) {
     if (p.name === '__fg' && typeof p.value.value === 'string') fgStr = p.value.value;
     else if (p.name === '__bg' && typeof p.value.value === 'string') bgStr = p.value.value;
     else if (p.name === '__large' && p.value.value === true) large = true;
     else if (p.name === '__review' && p.value.value === true) review = true;
+    else if (p.name === '__selector' && typeof p.value.value === 'string') selector = p.value.value;
   }
   if (!fgStr || !bgStr) return null;
   const fg = parseColor(fgStr);
@@ -130,14 +133,16 @@ function readContrastInputs(node: AXNode): NodeWithContrast | null {
   if (!fg || !bg) return null;
   const text =
     typeof node.name?.value === 'string' ? node.name.value : '';
-  return { node, fg, bg, large, text, review };
+  return { node, fg, bg, large, selector, text, review };
 }
 
 function findingFromNode(scanId: string, n: NodeWithContrast): Finding {
   const ratio = contrastRatio(n.fg, n.bg);
   const threshold = n.large ? LARGE_TEXT_RATIO : NORMAL_TEXT_RATIO;
   const element: AXNodeRef = {
-    selector: '',
+    // Names the element exactly: two paragraphs can carry the same text on
+    // different backgrounds, and the name alone cannot tell them apart.
+    selector: n.selector,
     ...(n.node.backendDOMNodeId !== undefined && { backendNodeId: n.node.backendDOMNodeId }),
     ...(typeof n.node.role?.value === 'string' && { role: n.node.role.value }),
     ...(n.text && { name: n.text }),

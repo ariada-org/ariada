@@ -192,3 +192,13 @@ describe('colorContrastAnalyzer — ambiguous background', () => {
     expect(findings[0]?.needsReview).toBeUndefined();
   });
 });
+
+describe('finding location', () => {
+  it('names the element by selector, so two paragraphs with the same text stay apart', async () => {
+    const a = makeNode('a', '#ffffff', '#abc5de', 'Telefon');
+    a.properties = [...(a.properties ?? []), { name: '__selector', value: { type: 'string', value: 'p.one' } }];
+    const findings = await colorContrastAnalyzer.analyze(makeContext(makeSnapshot([a])));
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.element.selector).toBe('p.one');
+  });
+});
