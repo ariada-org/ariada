@@ -37,7 +37,14 @@ const deliveryEvidenceUrls = channel.deliveryEvidenceUrls
   .filter((url): url is string => Boolean(url));
 const productionEvidenceUrl = publicUrl(channel.productionEvidenceUrl);
 const moduleUrl = requiredPublicUrl(channel.ariadaModuleUrl, 'ariadaModuleUrl');
-const wikiUrl = requiredPublicUrl(channel.wikiUrl, 'wikiUrl');
+const catalogWikiUrl = requiredPublicUrl(channel.wikiUrl, 'wikiUrl');
+// The live wiki.ariada.org publishes a detailed guide for only some modules
+// (the full per-module wiki is waiting on its approval-gated release). A deep
+// link to a guide that does not exist is a 404, so link a guide only when it is
+// live and otherwise send the reader to the wiki's real documentation entry.
+const WIKI_LIVE_GUIDES = new Set(['S18']);
+const wikiHasGuide = WIKI_LIVE_GUIDES.has(channel.id.toUpperCase());
+const wikiUrl = wikiHasGuide ? catalogWikiUrl : 'https://wiki.ariada.org/en/getting-started/';
 const hasEvidence = Boolean(
   developmentEvidenceUrl ||
   deliveryEvidenceUrls.length ||
@@ -81,7 +88,7 @@ const structuredData = {
   availableLanguage: snapshot.wiki.locales,
   audience: channel.roles.map((role) => ({ '@type': 'Audience', audienceType: role })),
   sameAs: [
-    wikiUrl,
+    wikiHasGuide ? wikiUrl : undefined,
     codeUrl,
     developmentEvidenceUrl,
     ...deliveryEvidenceUrls,
@@ -195,8 +202,8 @@ const structuredDataJson = JSON.stringify(structuredData).replace(/</g, '\\u003c
       </section>
 
       <section aria-labelledby="detailed-guide">
-        <h2 id="detailed-guide">Detailed guide in Ariada Wiki</h2>
-        <a class="action" href={wikiUrl}>Open detailed guide</a>
+        <h2 id="detailed-guide">{wikiHasGuide ? 'Detailed guide in Ariada Wiki' : 'Documentation in Ariada Wiki'}</h2>
+        <a class="action" href={wikiUrl}>{wikiHasGuide ? 'Open detailed guide' : 'Open the Ariada Wiki'}</a>
       </section>
     </div>
 

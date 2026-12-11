@@ -1,5 +1,14 @@
 # @ariada-org/core
 
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [d7a10f5]
+- Updated dependencies [3cc2ae5]
+  - @ariada-org/core-playwright@0.4.0
+  - @ariada-org/core-engine@0.3.1
+
 ## 0.1.2
 
 ### Patch Changes

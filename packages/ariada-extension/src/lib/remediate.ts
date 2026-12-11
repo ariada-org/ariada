@@ -56,11 +56,20 @@ function parseColor(value: string): RGB | null {
 function toCss([r, g, b]: RGB): string {
   return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 }
+// `initial` is what some DOM implementations report for an unset property.
+function hasBackgroundImage(cs: CSSStyleDeclaration): boolean {
+  return !['', 'none', 'initial'].includes(cs.backgroundImage);
+}
 // Effective background: walk ancestors until a non-transparent bg is found.
-function effectiveBg(el: Element): RGB {
+// `null` when that background is not a plain colour — a background image sits on
+// the path — because the colour then says nothing certain about what is behind
+// the text, and recolouring against it would be a guess.
+function effectiveBg(el: Element): RGB | null {
   let node: Element | null = el;
   while (node) {
-    const bg = parseColor(getComputedStyle(node).backgroundColor);
+    const cs = getComputedStyle(node);
+    if (hasBackgroundImage(cs)) return null;
+    const bg = parseColor(cs.backgroundColor);
     if (bg) return bg;
     node = node.parentElement;
   }
@@ -117,6 +126,7 @@ function fixContrast(doc: Document, { fixes, undo }: Pass): void {
     const fg = parseColor(style.color);
     if (!fg) continue;
     const bg = effectiveBg(el);
+    if (!bg) continue; // ambiguous background: leave the text alone
     const fixed = fixForeground(fg, bg);
     if (!fixed) continue;
     const beforeInline = el.style.color;

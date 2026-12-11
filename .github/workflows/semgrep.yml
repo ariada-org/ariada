@@ -77,14 +77,31 @@ jobs:
           # Without token, runs with the configured public rule packs above.
           SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
 
-      - name: Remove known false-positive action pin finding
+      # Drop what the scanner itself has already marked suppressed.
+      #
+      # An in-source suppression comment is honoured — the scanner reads it and
+      # acts on it — but in this report format it does not remove the result.
+      # It keeps it and attaches `"suppressions": [{"kind": "inSource"}]`, and
+      # the upload below then files an open alert regardless. Measured both
+      # ways: with the comment removed the finding is reported plainly; with it
+      # present the same finding arrives carrying that field.
+      #
+      # So the documented way of saying "this is deliberate, and here is why"
+      # achieved nothing where it mattered, and the alternative on offer is a
+      # web form whose reason does not live next to the code. An engineer who
+      # writes the comment, watches the alert stay open, and is then sent to the
+      # form learns to skip the comment.
+      #
+      # This replaces a filter that named one finding by rule, file AND LINE
+      # NUMBER. The line it named had moved, so it matched nothing and protected
+      # nothing while looking like it did — the second form of the same problem.
+      # That finding already carries its suppression comment in the file, so the
+      # general rule covers it and the coordinate goes away with it.
+      - name: Drop results the scanner marked suppressed
         run: |
           jq '
-            def is_sonar_action_pin_false_positive:
-              .ruleId == "generic.secrets.security.detected-sonarqube-docs-api-key.detected-sonarqube-docs-api-key"
-              and ((.locations[0].physicalLocation.artifactLocation.uri // "") == ".github/workflows/sonarcloud.yml")
-              and ((.locations[0].physicalLocation.region.startLine // 0) == 63);
-            .runs |= map(.results = ((.results // []) | map(select(is_sonar_action_pin_false_positive | not))))
+            def is_suppressed: ((.suppressions // []) | length) > 0;
+            .runs |= map(.results = ((.results // []) | map(select(is_suppressed | not))))
           ' semgrep.sarif > semgrep.filtered.sarif
           mv semgrep.filtered.sarif semgrep.sarif
 

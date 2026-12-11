@@ -343,6 +343,16 @@ export function parseHexRgb(value: unknown): HexRgb {
   return normalized as HexRgb;
 }
 
+/** whether a value reads as a colour, in either the written or the wire form. */
+function readsAsColour(value: unknown): boolean {
+  try {
+    parseHexRgb(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** whether a value is a `#rrggbb` colour as it travels over the wire. */
 export function isHexRgbWire(value: unknown): value is HexRgb {
   return typeof value === 'string' && HEX_RGB.test(value);
@@ -430,8 +440,16 @@ export interface OperatorDashboardProfile {
   readonly panels?: readonly string[];
   /** subset + order of a grid's column keys */
   readonly columns: readonly string[];
-  /** subset of a grid's row-action keys */
-  readonly actions: readonly string[];
+  /**
+   * Subset of a grid's row-action keys.
+   *
+   * Optional, and it says so. It was declared required while the validator
+   * accepted its absence and the one consumer wrote `actions ?? []` — a guard
+   * the type said could never fire. Two of the five profiles in this repository
+   * omit it, and a board that only reads is a reasonable thing to describe. The
+   * type was the part that was wrong.
+   */
+  readonly actions?: readonly string[];
   readonly sort?: { readonly key: string; readonly dir: 'asc' | 'desc' };
   readonly terminology?: Readonly<Record<string, string>>;
   readonly density?: 'comfortable' | 'compact';
@@ -670,6 +688,22 @@ function validateProfilePresentation(root: MutableRecord, issues: AdminSurfaceIs
   if (root.density !== undefined && (typeof root.density !== 'string' || !DENSITIES.has(root.density))) {
     add(issues, 'profile.density.invalid', '$.density', 'density must be comfortable or compact.');
   }
+  // `accent` is the single visual knob the profile may carry, and it was the
+  // only one never checked: any string went through, and downstream it becomes
+  // the accent colour of a stylesheet. The package already parses colours for
+  // its own wire format; the field simply had not been pointed at it.
+  // Checked through the parser rather than the wire-format test: profiles write
+  // the colour the way a person does, `#0d9488`, and the wire form carries no
+  // hash. The existing test for this field caught that within a minute of the
+  // wrong one being used, which is what it is there for.
+  if (root.accent !== undefined && !readsAsColour(root.accent)) {
+    add(
+      issues,
+      'profile.accent.invalid',
+      '$.accent',
+      'accent must be a hex RGB colour, e.g. "#0d9488".',
+    );
+  }
   if (root.terminology === undefined) return;
   const term = record(root.terminology, '$.terminology', issues);
   if (!term) return;
@@ -849,15 +883,25 @@ function validateGraphEdges(root: MutableRecord, nodeIds: ReadonlySet<string>, i
     return;
   }
   for (const [index, candidate] of root.edges.entries()) {
-    const edge = record(candidate, `$.edges[${index}]`, issues);
-    if (!edge) continue;
-    const from = token(edge.from, NODE_ID, `$.edges[${index}].from`, 'chart.edge.from.invalid', issues);
-    const to = token(edge.to, NODE_ID, `$.edges[${index}].to`, 'chart.edge.to.invalid', issues);
-    if (edge.label !== undefined) text(edge.label, `$.edges[${index}].label`, 'chart.edge.label.invalid', issues);
-    if (nodeIds.size === 0) continue;
-    if (from && !nodeIds.has(from)) add(issues, 'chart.edge.unknown_node', `$.edges[${index}].from`, `Edge references undeclared node "${from}".`);
-    if (to && !nodeIds.has(to)) add(issues, 'chart.edge.unknown_node', `$.edges[${index}].to`, `Edge references undeclared node "${to}".`);
+    validateGraphEdge(candidate, index, nodeIds, issues);
   }
+}
+
+/** one declared edge: its two ends, its label, and whether each end exists. */
+function validateGraphEdge(
+  candidate: unknown,
+  index: number,
+  nodeIds: ReadonlySet<string>,
+  issues: AdminSurfaceIssue[],
+): void {
+  const edge = record(candidate, `$.edges[${index}]`, issues);
+  if (!edge) return;
+  const from = token(edge.from, NODE_ID, `$.edges[${index}].from`, 'chart.edge.from.invalid', issues);
+  const to = token(edge.to, NODE_ID, `$.edges[${index}].to`, 'chart.edge.to.invalid', issues);
+  if (edge.label !== undefined) text(edge.label, `$.edges[${index}].label`, 'chart.edge.label.invalid', issues);
+  if (nodeIds.size === 0) return;
+  if (from && !nodeIds.has(from)) add(issues, 'chart.edge.unknown_node', `$.edges[${index}].from`, `Edge references undeclared node "${from}".`);
+  if (to && !nodeIds.has(to)) add(issues, 'chart.edge.unknown_node', `$.edges[${index}].to`, `Edge references undeclared node "${to}".`);
 }
 
 /** the literal series colours, when the spec declares any. */
@@ -928,7 +972,17 @@ function validateField(
     add(issues, 'field.kind.invalid', `${path}.kind`, 'Unknown admin field kind.');
     return field;
   }
-  const semantic = `${key ?? ''} ${label ?? ''}`;
+  validateFieldKindRules(field, path, `${key ?? ''} ${label ?? ''}`, issues);
+  return field;
+}
+
+/** the rules that depend on a field's kind, once the kind is known to be valid. */
+function validateFieldKindRules(
+  field: MutableRecord,
+  path: string,
+  semantic: string,
+  issues: AdminSurfaceIssue[],
+): void {
   if ((field.kind === 'text' || field.kind === 'nullable-text') && SEMANTIC_LOCALE.test(semantic)) {
     add(issues, 'field.locale.text_forbidden', `${path}.kind`, 'Locale and language fields must use the shared locale kind.');
   }
@@ -948,7 +1002,6 @@ function validateField(
     || field.options.some((option) => typeof option !== 'string'))) {
     add(issues, 'field.select.options.invalid', `${path}.options`, 'Select fields require string options.');
   }
-  return field;
 }
 
 function record(value: unknown, path: string, issues: AdminSurfaceIssue[]): MutableRecord | undefined {
