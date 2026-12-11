@@ -76,14 +76,30 @@ describe('contrast pass: no false serious findings', () => {
     }
   });
 
-  it('turns text over a background image or overlapping layer into a needs-review finding', async () => {
+  it('decides text over a dark background image, pseudo-element or layer from the pixels: compliant, not reported', async () => {
     const findings = await contrastFindings(FALSE_POSITIVES);
-    const review = findings.filter((f) => f.needsReview === true);
-    const names = review.map((f) => f.element.name ?? '');
+    const names = findings.map((f) => f.element.name ?? '');
     for (const n of ['over a dark background image', 'dark pseudo-element', 'under a dark positioned layer']) {
-      expect(names.some((x) => x.includes(n))).toBe(true);
+      expect(names.filter((x) => x.includes(n))).toEqual([]);
     }
-    for (const f of review) expect(f.severity).toBe('minor');
+  });
+
+  it('reports white text over a light background image as a definite violation', async () => {
+    const findings = await contrastFindings(
+      '<style>.l{background-image:linear-gradient(#eee,#eee);padding:8px}</style><div class="l"><p style="color:#fff">White on a pale image</p></div>',
+    );
+    const f = findings.find((x) => (x.element.name ?? '').includes('White on a pale image'));
+    expect(f?.severity).toBe('serious');
+    expect(f?.needsReview ?? false).toBe(false);
+  });
+
+  it('leaves text over a background that is partly good and partly bad as a needs-review question', async () => {
+    const findings = await contrastFindings(
+      '<style>.g{background-image:linear-gradient(90deg,#000,#fff);padding:8px;width:400px}</style><div class="g"><p style="color:#888;margin:0">Grey text across a gradient</p></div>',
+    );
+    const f = findings.find((x) => (x.element.name ?? '').includes('Grey text across a gradient'));
+    expect(f?.needsReview).toBe(true);
+    expect(f?.severity).toBe('minor');
   });
 
   it('still reports genuinely low contrast text as exactly one serious finding', async () => {

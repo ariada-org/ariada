@@ -247,6 +247,25 @@ function viewportDirective(content: string, directive: string): string | undefin
 // Helper: detect Nordic-language page
 // ---------------------------------------------------------------------------
 
+/** The text a reader sees: no scripts, styles, svg, templates, noscript or tags. */
+function visibleText(html: string): string {
+  return stripHtmlTags(html.replaceAll(/<(script|style|svg|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, ' '));
+}
+
+const NORDIC_ONLY_WORDS = new Set(['och', 'att', 'det', 'som', 'för', 'är', 'inte', 'har', 'med', 'till', 'på', 'av', 'den', 'ett', 'om', 'kan', 'vi', 'du', 'ditt', 'din', 'dina', 'mitt', 'logga', 'välkommen', 'og', 'ikke', 'jeg', 'er', 'til', 'på', 'og', 'ja', 'että', 'ei', 'on', 'ja']);
+
+/** True when the text reads as Swedish, Danish or Norwegian: Nordic function words outnumber English ones. */
+function readsAsNordic(text: string): boolean {
+  const words = text.toLowerCase().match(/[a-zåäöæøü]+/g) ?? [];
+  let nordic = 0;
+  let english = 0;
+  for (const w of words) {
+    if (NORDIC_ONLY_WORDS.has(w) && w !== 'on' && w !== 'er' && w !== 'om' && w !== 'den') nordic += 1;
+    if (ENGLISH_STOPWORDS.has(w)) english += 1;
+  }
+  return nordic >= 5 && nordic > english;
+}
+
 const ENGLISH_STOPWORDS = new Set(['the', 'and', 'of', 'to', 'is', 'in', 'that', 'it', 'for', 'with', 'are', 'this', 'you', 'your', 'on', 'be', 'as', 'at', 'by', 'from']);
 const NORDIC_STOPWORDS = new Set(['och', 'att', 'det', 'som', 'för', 'är', 'en', 'ett', 'av', 'på', 'med', 'till', 'den', 'inte', 'har', 'om', 'og', 'er', 'ikke', 'jeg', 'til', 'på', 'og', 'ja', 'on', 'ei', 'että', 'ja', 'se']);
 
@@ -458,7 +477,10 @@ function extractBanking(html: string, acc: FeatureSink): void {
     .toLowerCase()
     .split('-')[0] ?? '';
   const bodyText = extractFirstElementContent(html, 'body') ?? html;
-  if (pageLang === 'en' && hasNordicCharacter(bodyText)) {
+  // Judge the words people read, not the markup: a Nordic letter in a name or in
+  // inline script/CSS does not make a page Swedish. The page counts as Nordic
+  // when its running text is mostly Nordic function words.
+  if (pageLang === 'en' && readsAsNordic(visibleText(bodyText))) {
     setDocFlag(acc, F.LANG_MISMATCH);
   }
 
