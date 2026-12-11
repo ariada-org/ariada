@@ -78,6 +78,7 @@ export type {
   InteractionRecord,
   JoinScope,
   MultiDomainReport,
+  ConsentCapture,
   OriginArtifacts,
   PerSiteResult,
   PropertySnapshot,

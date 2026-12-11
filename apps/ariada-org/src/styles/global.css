@@ -357,3 +357,36 @@ abbr[title] {
   text-decoration: underline dotted;
   cursor: help;
 }
+
+/* Narrow screens: a table marked .stack becomes one card per row, each cell
+   labelled by its data-label, so no column is cut off at the right edge. */
+@media (max-width: 640px) {
+  table.stack,
+  table.stack tbody,
+  table.stack tr,
+  table.stack td {
+    display: block;
+    width: 100%;
+  }
+  table.stack thead {
+    position: absolute;
+    left: -9999px;
+  }
+  table.stack tr {
+    border-bottom: 1px solid var(--border);
+    padding: 0.6rem 0;
+  }
+  table.stack td {
+    border: 0;
+    padding: 0.2rem 0.2rem;
+    overflow-wrap: anywhere;
+  }
+  table.stack td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+}

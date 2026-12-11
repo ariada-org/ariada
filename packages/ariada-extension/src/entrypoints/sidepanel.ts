@@ -18,6 +18,7 @@ import { renderVpatHtml } from '@ariada-org/vpat-html-renderer';
 import { toColumns, BUILT_IN_DOMAINS, type PluggableModule } from '../lib/domain-config.js';
 import { scanSnapshots } from '../lib/scan.js';
 import { captureSnapshot } from '../lib/snapshot-capture.js';
+import { originPatternFor } from '../lib/trust.js';
 import { renderGrid } from '../ui/report-grid.js';
 
 interface Refs {
@@ -250,7 +251,8 @@ function renderFindingItem(f: BlockFinding, i: number, ol: HTMLElement): HTMLEle
   msg.textContent = f.message ?? '';
   const sel = document.createElement('code');
   sel.className = 'block-sel';
-  sel.textContent = f.selector;
+  sel.textContent = shortSelector(f.selector);
+  sel.title = f.selector;
   body.append(head, msg, sel);
 
   // Per-block line switch — turn this one block's connector line off. A block
@@ -437,12 +439,21 @@ function recoveryHint(errorMessage: string): string {
  * access from this Scan click (a real user gesture) fixes it permanently; once
  * granted, Chrome remembers it and no prompt appears again.
  */
+/** The last two steps of a long CSS path; the full path stays in the tooltip. */
+function shortSelector(selector: string): string {
+  const parts = selector.split(' > ');
+  return parts.length > 3 ? `… > ${parts.slice(-2).join(' > ')}` : selector;
+}
+
 async function ensureHostAccess(): Promise<void> {
   // A page served over plain http is the ordinary case this exists for: a build
   // on localhost, a preview on an internal host, a staging site nobody has put
   // a certificate on yet. Asking only for https would leave exactly the pages
   // people scan before shipping out of reach, so the pattern stays.
-  const origins = ['http://*/*', 'https://*/*']; // NOSONAR: the scheme is the subject, not an oversight
+  // Ask for the site being scanned only. The broad pattern is the fallback for
+  // the case where Chrome hides the tab address (activeTab not yet granted).
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const origins = originPatternFor(tab?.url) ?? ['http://*/*', 'https://*/*']; // NOSONAR: the scheme is the subject, not an oversight
   if (await chrome.permissions.contains({ origins })) return;
   const granted = await chrome.permissions.request({ origins });
   if (!granted) {
@@ -559,9 +570,12 @@ function openConformanceReport(): void {
       'Manual review is required before this is published as a conformance claim.',
   });
 
-  const html = renderVpatHtml(toRenderableVpat(vpat));
+  // Second line of defence: the report is a static document, nothing in it may run script.
+  const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">';
+  const html = renderVpatHtml(toRenderableVpat(vpat)).replace(/<head([^>]*)>/i, `<head$1>${csp}`);
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   void chrome.tabs.create({ url });
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 

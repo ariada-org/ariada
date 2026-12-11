@@ -15,15 +15,14 @@ import type { AddressInfo } from 'node:net';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import AxeBuilder from '@axe-core/playwright';
 import {
   test,
   expect,
   chromium,
   type BrowserContext,
   type Page,
-  type Worker,
 } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const extensionPath = join(here, '..', '..', 'dist');
@@ -31,7 +30,6 @@ const fixturesDir = resolve(here, '..', '..', '..', 'ariada-test-fixtures', 'fix
 const afterDir = join(here, '..', '..', '..', '..', 'var', 'build-evidence', 'extension-panel', 'after');
 
 let context: BrowserContext;
-let serviceWorker: Worker;
 let extensionId: string;
 let server: Server;
 let baseUrl = '';
@@ -88,7 +86,6 @@ test.beforeAll(async () => {
 
   let [sw] = context.serviceWorkers();
   if (!sw) sw = await context.waitForEvent('serviceworker');
-  serviceWorker = sw;
   extensionId = sw.url().split('/')[2] ?? '';
   expect(extensionId).not.toBe('');
 });

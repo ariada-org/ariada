@@ -9,6 +9,7 @@ import {
   validateAdminGridSurface,
   validateOperatorDashboardProfile,
   type AdminGridSurface,
+  type OperatorDashboardProfile,
 } from './index.js';
 
 const GRID: AdminGridSurface = {
@@ -117,5 +118,52 @@ describe('OperatorDashboardProfile contract', () => {
   it('allows accent (the one permitted visual knob)', () => {
     const withAccent = { ...profile, accent: '#0d9488' };
     expect(validateOperatorDashboardProfile(withAccent, GRID)).toHaveLength(0);
+  });
+
+  it('refuses an accent that is not a colour, since it becomes one in a stylesheet', () => {
+    // The only visual knob a profile may carry, and the only one that went
+    // unchecked: whatever arrived was handed to the theme as its accent colour.
+    for (const accent of ['red; background: url(http://x)', 'javascript:1', '#12', 'rgb(0,0,0)', '']) {
+      const issues = validateOperatorDashboardProfile({ ...profile, accent }, GRID);
+      // The value goes into the assertion itself rather than a second argument:
+      // `expect` takes one, and a failure has to say which accent was refused.
+      expect({ accent, codes: issues.map((i) => i.code) }).toMatchObject({
+        accent,
+        codes: expect.arrayContaining(['profile.accent.invalid']),
+      });
+    }
+  });
+
+  it('accepts a colour written the way a person writes one, and the wire form too', () => {
+    // A check that refused everything would pass the test above and be worth
+    // nothing, so both accepted spellings are named here.
+    for (const accent of ['#0d9488', '0d9488', '#0D9488']) {
+      expect({
+        accent,
+        issues: validateOperatorDashboardProfile({ ...profile, accent }, GRID),
+      }).toEqual({ accent, issues: [] });
+    }
+  });
+
+  it('lets the type describe a profile with no row actions', () => {
+    // A type-level guard, because the change this holds is a type. Making
+    // `actions` required again turns this into a compile error, which the
+    // runtime tests cannot see: they build their objects by spreading, and a
+    // spread is happy either way.
+    const readOnlyProfile: OperatorDashboardProfile = {
+      schemaVersion: OPERATOR_DASHBOARD_PROFILE_SCHEMA,
+      id: 'read-only',
+      label: 'Read only',
+      columns: ['name'],
+    };
+    expect(readOnlyProfile.actions).toBeUndefined();
+  });
+
+  it('accepts a profile that offers no row actions', () => {
+    // The type said actions was required while this validator accepted its
+    // absence and the one consumer wrote `actions ?? []`. A board that only
+    // reads is a reasonable thing to describe; the type was the wrong half.
+    const { actions: _actions, ...withoutActions } = profile;
+    expect(validateOperatorDashboardProfile(withoutActions, GRID)).toHaveLength(0);
   });
 });

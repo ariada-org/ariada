@@ -1,17 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "ariada scanner — multi-domain compliance",
+  "name": "ariada scanner: accessibility checker",
   "version": "0.4.2",
-  "description": "Scan the active tab against multiple compliance domains in one shared DOM pass. Local-only, no server round-trips.",
+  "description": "Check the page you are on for accessibility issues (WCAG 2.2, EN 301 549). Runs in your browser; no data is sent to Ariada.",
   "minimum_chrome_version": "114",
   "permissions": [
     "activeTab",
-    "storage",
     "scripting",
     "sidePanel"
   ],
   "optional_host_permissions": [
-    "<all_urls>"
+    "http://*/*",
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js",
@@ -42,5 +42,8 @@
       },
       "description": "Open the Ariada side panel"
     }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
   }
 }

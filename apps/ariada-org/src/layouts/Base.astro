@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import ConsentBanner from "../components/ConsentBanner.astro";
 
 interface Props {
   title: string;
@@ -34,6 +35,7 @@ function current(href: string): "page" | undefined {
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)" />
     <meta name="generator" content="Astro" />
+    <noscript><style>.consent { display: none; }</style></noscript>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
@@ -51,17 +53,20 @@ function current(href: string): "page" | undefined {
   </head>
   <body>
     <a href="#main" class="skip-link">Skip to main content</a>
+    <ConsentBanner gaId="G-XQLLZZLJHE" />
 
     <header>
       <div class="inner">
         <a href="/" class="brand">ariada.org</a>
         <nav aria-label="Primary">
           <a href="/" aria-current={current("/")}>Home</a>
+          <a href="/install" aria-current={current("/install")}>Install</a>
           <a href="/packages" aria-current={current("/packages")}>Packages</a>
           <a href="/pipeline" aria-current={current("/pipeline")}>Pipeline</a>
           <a href="/modules" aria-current={current("/modules")}>Modules</a>
           <a href="/about" aria-current={current("/about")}>About</a>
           <a href="/accessibility" aria-current={current("/accessibility")}>Accessibility</a>
+          <a href="https://wiki.ariada.org" rel="external">Docs</a>
         </nav>
       </div>
     </header>
@@ -75,6 +80,8 @@ function current(href: string): "page" | undefined {
         <p class="links">
           <span class="muted">Source: <a href="https://github.com/ariada-org/ariada" rel="external">github.com/ariada-org/ariada</a> &middot; npm: <a href="https://www.npmjs.com/package/@ariada-org/wcag-rules-extended" rel="external"><code>@ariada-org/wcag-rules-extended</code></a> (v0.1.0, published)</span>
           <a href="/accessibility">Accessibility</a>
+          <a href="/privacy">Privacy</a>
+          <button type="button" class="link-button" data-consent-open>Cookie settings</button>
         </p>
         <p>
           &copy; {new Date().getFullYear()} Alexander Brichkin (Agonist Development AB). Source under

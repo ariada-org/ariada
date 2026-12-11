@@ -41,7 +41,7 @@ await build({
   target: 'chrome114',
   platform: 'browser',
   sourcemap: false,
-  minify: false,
+  minify: true,  // size only; never obfuscation (Chrome Web Store policy)
   legalComments: 'none',
   logLevel: 'info',
 });
@@ -70,6 +70,15 @@ function writeIfAbsent(target, data) {
 for (const size of [16, 48, 128]) {
   const target = join(iconsDir, `icon-${size}.png`);
   writeIfAbsent(target, Buffer.from(PNG_1PX, 'base64'));
+}
+
+// Keep the manifest version in step with package.json (the store reads the manifest).
+{
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const mPath = join(outDir, 'manifest.json');
+  const m = JSON.parse(readFileSync(mPath, 'utf8'));
+  m.version = pkg.version;
+  writeFileSync(mPath, JSON.stringify(m, null, 2) + '\n');
 }
 
 // Sanity: confirm the manifest references files that now exist on disk.

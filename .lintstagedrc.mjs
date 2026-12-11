@@ -47,7 +47,14 @@
 // must trip the audit even if only one file is staged).
 //
 // Source-of-truth: the content-audit-legal skill (v0.4 §Group D-bis step 2).
-const patentCoverageAudit = () => 'bash scripts/audit-patent-coverage.sh';
+// The published tree does not always carry the audit script (a clone of the
+// public repository has the hook and not the script). A missing script then
+// skips the audit instead of failing every commit with an error nobody can
+// act on; continuous integration runs the checks on the pull request.
+const auditScript = 'scripts/audit-patent-coverage.sh';
+const runAudit = (args = '') =>
+  `bash -c 'if [ -f ${auditScript} ]; then bash ${auditScript} ${args}; else echo "skip: ${auditScript} is not in this checkout"; fi'`;
+const patentCoverageAudit = () => runAudit();
 
 // Forbidden-token audit (A-16) on staged files (vocab leak prevention)
 // ---------------------------------------------------------------------
@@ -64,7 +71,7 @@ const patentCoverageAudit = () => 'bash scripts/audit-patent-coverage.sh';
 //
 // Source-of-truth: scripts/audit-patent-coverage.sh A-16 + the project
 // oss-docs-discipline rule (§2 forbidden tokens, §A-16 gate).
-const forbiddenTokensAudit = () => 'bash scripts/audit-patent-coverage.sh --staged';
+const forbiddenTokensAudit = () => runAudit('--staged');
 
 export default {
   '*.{ts,tsx,mjs,cjs,js,astro}': ['eslint --fix --max-warnings=0 --no-warn-ignored'],

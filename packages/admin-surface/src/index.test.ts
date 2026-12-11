@@ -11,6 +11,7 @@ import {
   localeOptionsForField,
   parseHexRgb,
   toColorInputValue,
+  type AdminLocaleField,
 } from './index.js';
 
 const languageSupport = {
@@ -66,10 +67,16 @@ describe('@ariada-org/admin-surface', () => {
 
   it('adds the typed phone-system option only when locale field metadata explicitly allows it', () => {
     const registry = createLocaleRegistryFromLanguageSupport(languageSupport);
-    const ordinary = localeOptionsForField(registry, { kind: 'locale', key: 'target', label: 'Target locale' });
-    const native = localeOptionsForField(registry, {
+    // Declared as whole fields and passed as variables, the way a real caller
+    // does: the function reads two properties, but whoever calls it holds the
+    // whole field. As a literal this did not type-check — and failed silently,
+    // because the type check never looked at this file.
+    const ordinaryField: AdminLocaleField = { kind: 'locale', key: 'target', label: 'Target locale' };
+    const nativeField: AdminLocaleField = {
       kind: 'locale', key: 'native', label: 'Native locale', allowSystem: true,
-    });
+    };
+    const ordinary = localeOptionsForField(registry, ordinaryField);
+    const native = localeOptionsForField(registry, nativeField);
     expect(ordinary.some(({ value }) => value === 'system')).toBe(false);
     expect(native[0]).toMatchObject({ kind: 'system', value: 'system', label: 'Follow phone system' });
     expect(isLocaleAllowed(registry, 'system', undefined, false)).toBe(false);

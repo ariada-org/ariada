@@ -360,12 +360,21 @@ function interactionFoot(doc: Document, report: MultiDomainReport): HTMLTableSec
   cellEl.colSpan = report.domains.length + 1;
   cellEl.className = 'interactions';
 
+  // The same pair is reported once per affected element; say it once.
+  const seen = new Set<string>();
+  const unique = report.interactions.filter((inter) => {
+    const key = `${inter.type}|${inter.domains.join(',')}|${inter.predictedEffect}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
   const heading = doc.createElement('p');
-  heading.textContent = `${report.interactions.length} cross-domain interaction(s) detected:`;
+  heading.textContent = `${unique.length} cross-domain interaction(s) detected:`;
   cellEl.appendChild(heading);
 
   const list = doc.createElement('ul');
-  for (const inter of report.interactions) {
+  for (const inter of unique) {
     const item = doc.createElement('li');
     item.dataset['interaction'] = inter.type;
     item.textContent = `${inter.type}: ${inter.domains.join(' ↔ ')} — ${inter.predictedEffect}`;

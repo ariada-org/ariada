@@ -10,9 +10,10 @@
 // out of sync with what actually ships. The same source of truth backs
 // the module table in the GitHub README.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import Base from "../layouts/Base.astro";
+import npmStatusJson from "../registry/npm-status.json";
 
 function findMonorepoRoot(startDir: string): string {
   let dir = resolve(startDir);
@@ -27,65 +28,31 @@ function findMonorepoRoot(startDir: string): string {
 
 const packagesDir = join(findMonorepoRoot(process.cwd()), "packages");
 
-function countTsLines(dir: string): number {
-  let total = 0;
-  try {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const sub = join(dir, entry.name);
-      for (const f of readdirSync(sub)) {
-        if (f.endsWith(".ts") && !f.endsWith(".d.ts")) {
-          total += readFileSync(join(sub, f), "utf-8").split("\n").length;
-        }
-      }
-    }
-  } catch {}
-  return total;
-}
-
-function countTests(dir: string): number {
-  let count = 0;
-  for (const sub of ["test", "tests"]) {
-    const p = join(dir, sub);
-    if (!existsSync(p)) continue;
-    const walk = (d: string) => {
-      for (const e of readdirSync(d, { withFileTypes: true })) {
-        if (e.isDirectory()) walk(join(d, e.name));
-        else if (e.name.endsWith(".test.ts") || e.name.endsWith(".spec.ts")) count++;
-      }
-    };
-    walk(p);
-  }
-  return count;
-}
-
 interface PackageEntry {
   name: string;
+  /** Version in the package.json of the monorepo. */
   version: string;
+  /** Latest version on the npm registry, or null when it is not published. */
+  npmVersion: string | null;
   description: string;
   license: string;
-  status: "shipped" | "built" | "stub";
-  srcLines: number;
-  testCount: number;
+  status: "published" | "source-only";
   dir: string;
-  roles: string[];
 }
 
-const ROLE_KEYWORDS: [RegExp, string][] = [
-  [/scanner|scan|axe|wcag|eaa|a11y|accessibility/i, "scanner"],
-  [/plugin|integration|adapter|builder/i, "plugin"],
-  [/cli|command|binary/i, "CLI"],
-  [/test|spec|fixture|adapter/i, "test"],
-  [/action|workflow|ci|pipeline/i, "CI/CD"],
-  [/emitter|render|report|statement|vpat/i, "report"],
-  [/extension|chrome|browser|side.panel/i, "extension"],
-  [/server|mcp|api|webhook/i, "server"],
-  [/token|brand|design/i, "design"],
-  [/engine|core|runtime/i, "engine"],
-];
+// Statuses come from two facts only: the package.json in this repository and
+// the npm registry answer stored in src/registry/npm-status.json. Nobody types a
+// status by hand. Refresh the registry answer with:
+//   pnpm --filter ariada-org refresh:npm
+const npmStatus = npmStatusJson as { generatedAt: string; packages: Record<string, string | null> };
 
-function loadPackages(): PackageEntry[] {
-  const entries: PackageEntry[] = [];
+// Packages that belong to separate products or pilots are not part of this
+// site's catalog. They stay in the monorepo; the page says how many are left out.
+const OUT_OF_SCOPE = /dracula|blamer|clamper|reverter|governancer|crosssell|ariada\.ai/i;
+
+function loadPackages(): { listed: PackageEntry[]; omitted: number } {
+  const listed: PackageEntry[] = [];
+  let omitted = 0;
   for (const dir of readdirSync(packagesDir, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue;
     let raw: string;
@@ -98,44 +65,32 @@ function loadPackages(): PackageEntry[] {
     const description = typeof pkg.description === "string" ? pkg.description.trim() : "";
     if (pkg.private === true) continue;
     if (description.length === 0) continue;
-
-    const srcDir = join(packagesDir, dir.name, "src");
-    const hasSrc = existsSync(srcDir);
-    const srcLines = hasSrc ? countTsLines(srcDir) : 0;
-    const testCount = countTests(join(packagesDir, dir.name));
-
-    let status: PackageEntry["status"] = "stub";
-    if (srcLines > 200 && testCount > 0) status = "shipped";
-    else if (srcLines > 0) status = "built";
-
-    const roles: string[] = [];
-    for (const [re, label] of ROLE_KEYWORDS) {
-      if (re.test(description) || re.test(pkg.name ?? "")) roles.push(label);
+    const name: string = pkg.name ?? dir.name;
+    if (OUT_OF_SCOPE.test(name) || OUT_OF_SCOPE.test(description)) {
+      omitted++;
+      continue;
     }
-
-    entries.push({
-      name: pkg.name ?? dir.name,
+    const npmVersion = npmStatus.packages[name] ?? null;
+    listed.push({
+      name,
       version: pkg.version ?? "—",
+      npmVersion,
       description,
       license: typeof pkg.license === "string" ? pkg.license : "—",
-      status,
-      srcLines,
-      testCount,
+      status: npmVersion ? "published" : "source-only",
       dir: dir.name,
-      roles,
     });
   }
-  entries.sort((a, b) => {
-    const order = { shipped: 0, built: 1, stub: 2 };
-    return (order[a.status] - order[b.status]) || a.name.localeCompare(b.name);
+  listed.sort((a, b) => {
+    const order = { published: 0, "source-only": 1 };
+    return order[a.status] - order[b.status] || a.name.localeCompare(b.name);
   });
-  return entries;
+  return { listed, omitted };
 }
 
-const packages = loadPackages();
-const shipped = packages.filter(p => p.status === "shipped").length;
-const built = packages.filter(p => p.status === "built").length;
-const stubs = packages.filter(p => p.status === "stub").length;
+const { listed: packages, omitted } = loadPackages();
+const published = packages.filter((p) => p.status === "published").length;
+const sourceOnly = packages.length - published;
 ---
 
 <Base
@@ -148,21 +103,26 @@ const stubs = packages.filter(p => p.status === "stub").length;
       {packages.length} open-source packages from the
       <a href="https://github.com/ariada-org/ariada" rel="external">ariada-org/ariada</a>
       monorepo. Source of truth: each <code>package.json</code> + source tree, scanned at
-      build time. {shipped} shipped, {built} built, {stubs} stub.
+      build time; publication status comes from the npm registry
+      (checked {npmStatus.generatedAt}). {published} published on npm,
+      {sourceOnly} source-only (in the repository, not yet on npm).{omitted > 0 && ` ${omitted} further packages in the monorepo are not part of this catalog.`}
+    </p>
+    <p>
+      Editor, CI and assistant integrations are listed on
+      <a href="/install">Install</a>.
     </p>
   </section>
 
   <section aria-labelledby="catalog-heading">
     <h2 id="catalog-heading" class="sr-only">Package catalog</h2>
-    <div class="table-scroll">
-      <table>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table">
+      <table class="stack">
         <caption class="sr-only">Every open-source package published from the ariada-org/ariada monorepo, with its license and what it does.</caption>
         <thead>
           <tr>
             <th scope="col">Package</th>
-            <th scope="col">v</th>
+            <th scope="col">npm</th>
             <th scope="col">Status</th>
-            <th scope="col">Roles</th>
             <th scope="col">What it does</th>
           </tr>
         </thead>
@@ -170,11 +130,10 @@ const stubs = packages.filter(p => p.status === "stub").length;
           {
             packages.map((pkg) => (
               <tr>
-                <td><a href={`https://github.com/ariada-org/ariada/tree/main/packages/${pkg.dir}`}>{pkg.name}</a></td>
-                <td>{pkg.version}</td>
-                <td><span class={`status status-${pkg.status}`}>{pkg.status}</span></td>
-                <td>{pkg.roles.join(", ") || "—"}</td>
-                <td>{pkg.description}</td>
+                <td data-label="Package"><a href={`https://github.com/ariada-org/ariada/tree/main/packages/${pkg.dir}`}>{pkg.name}</a></td>
+                <td data-label="npm">{pkg.npmVersion ? <a href={`https://www.npmjs.com/package/${pkg.name}`} rel="external">{pkg.npmVersion}</a> : "—"}</td>
+                <td data-label="Status"><span class={`status status-${pkg.status === "published" ? "shipped" : "inflight"}`}>{pkg.status}</span></td>
+                <td data-label="What it does">{pkg.description}</td>
               </tr>
             ))
           }
@@ -187,7 +146,8 @@ const stubs = packages.filter(p => p.status === "stub").length;
     <h2 id="links-heading">Related pages</h2>
     <ul>
       <li><a href="/licenses">License matrix</a> &mdash; per-package SPDX license rationale</li>
-      <li><a href="/modules">Modules</a> &mdash; documentation reports for the standalone surface modules (browser extension, CI dashboard, and others)</li>
+      <li><a href="/modules">Modules</a> &mdash; public delivery status and evidence for every module</li>
+      <li><a href="/install">Install</a> &mdash; plugins and integrations, with where each one can be installed</li>
       <li><a href="/wcag-rules-extended">@ariada-org/wcag-rules-extended</a> &mdash; the core rule pack</li>
     </ul>
   </section>

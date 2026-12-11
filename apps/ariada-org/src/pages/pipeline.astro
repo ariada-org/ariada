@@ -103,7 +103,7 @@ import Base from "../layouts/Base.astro";
       Add one file to your repo at
       <code>.github/workflows/eaa-audit.yml</code>:
     </p>
-    <pre><code>name: EAA audit
+    <pre tabindex="0"><code>name: EAA audit
 
 on:
   push:
@@ -112,7 +112,7 @@ on:
 
 jobs:
   audit:
-    uses: ariada-org/ariada/.github/workflows/eaa-audit.yml@v1
+    uses: ariada-org/ariada/.github/workflows/eaa-audit.yml@v0.1.0-rc.1
     with:
       site-url: 'https://example.com'
       pages: '/,/about/,/checkout/,/accessibility/'
