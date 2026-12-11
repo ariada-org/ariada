@@ -37,7 +37,7 @@ const itemListJsonLd = JSON.stringify({
         url,
         name: channel.id + ' ' + channel.name,
         description: channel.description,
-        sameAs: channel.wikiUrl,
+        sameAs: channel.id.toUpperCase() === 'S18' ? channel.wikiUrl : undefined,
         inLanguage: 'en',
         availableLanguage,
       },

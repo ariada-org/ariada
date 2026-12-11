@@ -318,6 +318,31 @@ describe('Security domain — positive findings', () => {
   });
 });
 
+describe('Security domain — cookies that scripts set', () => {
+  const withCookies = (cookies: SnapshotCookie[]) =>
+    makeSnapshot({
+      headers: {
+        'strict-transport-security': 'max-age=31536000',
+        'content-security-policy': "default-src 'self'",
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'strict-origin-when-cross-origin',
+      },
+      cookies,
+    });
+  const cookieFindings = (cookies: SnapshotCookie[]) =>
+    securityDomain.evaluate(runExtractor(withCookies(cookies))).filter((f) => f.ruleId === 'sec-insecure-cookie');
+
+  it('does not ask for HttpOnly on an analytics cookie such as _ga', () => {
+    expect(cookieFindings([{ name: '_ga', value: 'GA1.1', secure: true, httpOnly: false }])).toHaveLength(0);
+  });
+  it('still asks for Secure on an analytics cookie', () => {
+    expect(cookieFindings([{ name: '_ga', value: 'GA1.1', secure: false, httpOnly: false }])).toHaveLength(1);
+  });
+  it('still asks for HttpOnly on a session cookie', () => {
+    expect(cookieFindings([{ name: 'session_id', value: 'x', secure: true, httpOnly: false }])).toHaveLength(1);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Tests: negative cases (clean input produces no findings)
 // ---------------------------------------------------------------------------

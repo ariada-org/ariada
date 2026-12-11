@@ -5,13 +5,13 @@ import Base from "../layouts/Base.astro";
  * ariada.org/privacy — the privacy statement the browser extension's store
  * listing points at, and the one covering this site.
  *
- * It is short because there is little to say: the extension makes no network
- * requests at all, and the site sets no cookies and runs no analytics. Written
+ * It is short because there is little to say: the extension sends nothing to Ariada
+ * or anyone else, and the site sets no cookies and loads no analytics unless you accept them. Written
  * to be read rather than to be defensible — a policy nobody finishes is not a
  * disclosure.
  */
 
-const lastRevised = "2026-08-02";
+const lastRevised = "2026-12-11";
 const organisation = "Agonist Development AB";
 const orgNr = "559452-5726";
 const contact = "hello@ariada.org";
@@ -22,7 +22,7 @@ const contact = "hello@ariada.org";
     <h1>Privacy</h1>
     <p class="lede">
       Short version: the browser extension sends nothing anywhere, and this site
-      does not watch you.
+      does not watch you unless you say it may.
     </p>
 
     <h2>The browser extension</h2>
@@ -32,16 +32,20 @@ const contact = "hello@ariada.org";
       happens in the page itself and the result is shown in the side panel.
     </p>
     <p>
-      <strong>It makes no network requests of any kind.</strong> There is no
-      analytics, no error reporting, no licence check and no update ping. Page
-      content, scan results, and the addresses you visit are never transmitted,
-      because there is nothing in the extension that transmits.
+      <strong>It sends nothing to Ariada or to any third party.</strong> There
+      is no analytics, no error reporting, no licence check and no update ping.
+      Page content, scan results, and the addresses you visit are never
+      transmitted by the extension.
     </p>
     <p>
-      It stores your own settings — which requirement domains you have selected,
-      and any rule modules you have added — in the browser's local storage on
-      your machine. A few kilobytes of preferences. Nothing is synchronised
-      between devices, and removing the extension removes them.
+      The one network request it makes is to the site you are scanning: it asks
+      that site's own address for <code>/robots.txt</code> and{" "}
+      <code>/llms.txt</code> (no cookies sent) to check whether those files
+      exist, and uses the answer only on your device.
+    </p>
+    <p>
+      The extension does not store anything between sessions. Scan results exist
+      while the panel is open and are discarded when you close it.
     </p>
     <p>
       A report is written to a file only when you ask for one, and it goes where
@@ -62,24 +66,34 @@ const contact = "hello@ariada.org";
         — the accessibility tree, the computed styles, the contrast actually
         shown — and none of that is visible from outside.
       </dd>
-      <dt>Local storage</dt>
-      <dd>Your settings, as above.</dd>
       <dt>Side panel</dt>
       <dd>Where the findings are displayed, beside the page they are about.</dd>
       <dt>Site access</dt>
       <dd>
-        Asked for at the moment you start a scan, for the site being scanned,
-        not at install time.
+        Asked for at the moment you start a scan, for the site being scanned
+        only, not at install time. You can withdraw it at any time on the
+        extension's page in chrome://extensions.
       </dd>
     </dl>
 
     <h2>This site</h2>
     <p>
-      No cookies, no analytics, no third-party scripts, no tracking pixels. The
-      server keeps ordinary web-server logs — address requested, time, and the
-      information your browser sends with any request — which are used to keep
-      the site running and are not combined with anything else or used to
-      identify anyone.
+      With your consent only, we measure how the site is used (pages viewed, rough
+      country, device type) with Google Analytics 4, a service of Google Ireland
+      Limited. It sets cookies in your browser. Until you press &ldquo;Accept
+      analytics&rdquo; in the banner, nothing is requested from Google and no cookie
+      is set. Advertising storage, ad personalisation and ad user data stay denied
+      always, and Google signals are off. A browser that sends Global Privacy
+      Control is treated as a refusal and is not asked. Your choice is kept in this
+      browser only (local storage key <code>ariada-consent</code>); use &ldquo;Cookie
+      settings&rdquo; in the footer to change it. The browser extension is not
+      affected: it contains no analytics.
+    </p>
+    <p>
+      No tracking pixels and no other third-party scripts. The server keeps ordinary
+      web-server logs: address requested, time, and the information your browser
+      sends with any request. They are used to keep the site running and are not
+      combined with anything else or used to identify anyone.
     </p>
 
     <h2>If you write to us</h2>

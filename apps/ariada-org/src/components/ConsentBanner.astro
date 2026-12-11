@@ -1,0 +1,110 @@
+---
+/**
+ * Cookie consent banner for the Google Analytics 4 tag on ariada.org.
+ *
+ * ariada.org is the open-source publisher: no marketing, no commercial links.
+ * Google Analytics 4 is loaded only after the visitor accepts (see
+ * /consent.js); before that nothing is requested from Google and no cookie is
+ * set. Advertising signals stay denied for ever. The banner sits in the page
+ * flow (no overlay) and is rendered visible so the first paint does not shift;
+ * the script hides it for a visitor who already chose or who sends Global
+ * Privacy Control; the noscript rule that hides it without JavaScript is in
+ * the layout head (a noscript style is not valid inside body).
+ *
+ * Author: Alexander Brichkin (Agonist Development AB), 2026-12-11.
+ */
+interface Props {
+  gaId: string;
+}
+const { gaId } = Astro.props;
+---
+
+<div id="consent-banner" class="consent" role="region" aria-labelledby="consent-title" data-ga-id={gaId}>
+  <div class="consent__text">
+    <h2 id="consent-title" class="consent__title">Analytics with Google Analytics</h2>
+    <p class="consent__body">
+      We would like to measure how this site is used so we can improve it. That needs cookies from Google
+      Analytics. Without your consent nothing is loaded from Google and no cookies are set. We never use
+      advertising cookies.
+    </p>
+  </div>
+  <div class="consent__actions">
+    <button type="button" class="consent__btn consent__btn--primary" data-consent="granted">Accept analytics</button>
+    <button type="button" class="consent__btn" data-consent="denied">Decline</button>
+    <a class="consent__policy" href="/privacy">Privacy policy</a>
+  </div>
+</div>
+<script is:inline src="/consent.js" defer></script>
+
+<style is:global>
+  .consent {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    padding: 0.5rem max(1.25rem, calc((100% - 760px) / 2 + 20px));
+    background: var(--bg-elevated, #fafafa);
+    color: var(--fg, #1a1a1a);
+    border-bottom: 2px solid var(--fg, #1a1a1a);
+  }
+  .consent[hidden] {
+    display: none;
+  }
+  .consent__text {
+    flex: 1 1 22rem;
+  }
+  .consent__title {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .consent__body {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+  .consent__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  .consent__btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.5rem 1rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--fg, #1a1a1a);
+    background: transparent;
+    border: 2px solid var(--fg, #1a1a1a);
+    border-radius: 0.375rem;
+    cursor: pointer;
+  }
+  .consent__btn--primary {
+    background: var(--fg, #1a1a1a);
+    color: var(--bg, #fff);
+  }
+  .consent__btn:focus-visible,
+  .consent__policy:focus-visible,
+  .link-button:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+  }
+  .consent__policy {
+    color: inherit;
+    text-decoration: underline;
+    padding: 0.5rem 0.25rem;
+  }
+  .link-button {
+    background: none;
+    border: 0;
+    padding: 0.5rem 0.25rem;
+    font: inherit;
+    color: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+    min-height: 44px;
+  }
+</style>

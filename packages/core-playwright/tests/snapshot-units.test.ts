@@ -9,6 +9,7 @@ import { captureSnapshot } from '../src/snapshot.js';
 interface ElementSpec {
   tagName: string;
   attributes?: Record<string, string>;
+  text?: string;
 }
 
 interface FrameSpec {
@@ -40,6 +41,7 @@ function makeDocument(spec: FrameSpec): Document {
     for (const [name, value] of Object.entries(el.attributes ?? {})) {
       node.setAttribute(name, value);
     }
+    if (el.text !== undefined) node.textContent = el.text;
     doc.body.append(node);
   }
   return doc;
@@ -144,6 +146,87 @@ describe('captureSnapshot — AX tree', () => {
     });
     const snap = await captureSnapshot(page, { scanId: 's', url: 'http://test/' });
     expect(snap.axTree).toEqual([]);
+  });
+});
+
+describe('captureSnapshot — image text-alternative context', () => {
+  async function outlineOf(elements: ElementSpec[]): Promise<Record<string, string>> {
+    const page = makePage({ pageUrl: 'http://test/', frames: [{ url: 'http://test/', elements }] });
+    const snap = await captureSnapshot(page, { scanId: 's', url: 'http://test/' });
+    return snap.domOutline.find((n) => n.nodeName === 'img')?.attributes ?? {};
+  }
+
+  it('keeps an empty alt attribute', async () => {
+    expect(await outlineOf([{ tagName: 'IMG', attributes: { alt: '' } }])).toHaveProperty('alt', '');
+  });
+
+  it('records the text an aria-labelledby points at', async () => {
+    const attrs = await outlineOf([
+      { tagName: 'IMG', attributes: { 'aria-labelledby': 'cap' } },
+      { tagName: 'SPAN', attributes: { id: 'cap' }, text: 'A caption' },
+    ]);
+    expect(attrs['data-ariada-labelledby-text']).toBe('A caption');
+  });
+
+  it('records an empty resolution when aria-labelledby points at nothing', async () => {
+    const attrs = await outlineOf([{ tagName: 'IMG', attributes: { 'aria-labelledby': 'gone' } }]);
+    expect(attrs['data-ariada-labelledby-text']).toBe('');
+  });
+
+  async function soleFlag(html: string): Promise<string | undefined> {
+    const window = new Window({ url: 'http://test/' });
+    const doc = window.document as unknown as Document;
+    doc.body.innerHTML = html;
+    const img = doc.querySelector('img') as Element;
+    const frame = {
+      url: (): string => 'http://test/',
+      async $$(): Promise<unknown[]> {
+        return [{ evaluate: async <T>(fn: (n: Element) => T): Promise<T> => fn(img), dispose: async (): Promise<void> => undefined }];
+      },
+      async evaluate<T>(fn: (n: Element) => T): Promise<T> {
+        return fn(img);
+      },
+    };
+    const page = makePage({ pageUrl: 'http://test/', frames: [] });
+    (page as unknown as { frames: () => unknown[] }).frames = () => [frame];
+    const snap = await captureSnapshot(page, { scanId: 's', url: 'http://test/' });
+    return snap.domOutline[0]?.attributes?.['data-ariada-sole-control-content'];
+  }
+
+  it('marks an empty-alt image that is all of a link', async () => {
+    expect(await soleFlag('<a href="/"><img src="x.jpg" alt=""></a>')).toBe('true');
+  });
+
+  it('does not mark an image when the link has its own text', async () => {
+    expect(await soleFlag('<a href="/"><img src="x.jpg" alt=""> Home</a>')).toBeUndefined();
+  });
+
+  it('does not mark an image when the link has an aria-label', async () => {
+    expect(await soleFlag('<a href="/" aria-label="Home"><img src="x.jpg" alt=""></a>')).toBeUndefined();
+  });
+
+  it('does not mark a free-standing decorative image', async () => {
+    expect(await soleFlag('<div><img src="x.jpg" alt=""></div>')).toBeUndefined();
+  });
+
+  it('marks an image inside an aria-hidden ancestor', async () => {
+    const window = new Window({ url: 'http://test/' });
+    const doc = window.document as unknown as Document;
+    doc.body.innerHTML = '<div aria-hidden="true"><img src="x.jpg"></div>';
+    const img = doc.querySelector('img') as Element;
+    const frame = {
+      url: (): string => 'http://test/',
+      async $$(): Promise<unknown[]> {
+        return [{ evaluate: async <T>(fn: (n: Element) => T): Promise<T> => fn(img), dispose: async (): Promise<void> => undefined }];
+      },
+      async evaluate<T>(fn: (n: Element) => T): Promise<T> {
+        return fn(img);
+      },
+    };
+    const page = makePage({ pageUrl: 'http://test/', frames: [] });
+    (page as unknown as { frames: () => unknown[] }).frames = () => [frame];
+    const snap = await captureSnapshot(page, { scanId: 's', url: 'http://test/' });
+    expect(snap.domOutline[0]?.attributes?.['data-ariada-hidden-ancestor']).toBe('true');
   });
 });
 

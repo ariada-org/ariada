@@ -27,7 +27,7 @@ import Base from "../layouts/Base.astro";
     </p>
     <p class="lede">
       <code>@ariada-org/wcag-rules-extended</code> is the EUPL-1.2 axe-core
-      extension that fills exactly this gap, plus a shipped GitHub
+      extension that fills exactly this gap, plus a reusable GitHub
       Actions workflow that turns it into a scan &rarr; PR comment
       &rarr; statement &rarr; evidence pipeline.
       <strong>One peer dependency, one <code>uses:</code> line.</strong>
@@ -67,7 +67,7 @@ import Base from "../layouts/Base.astro";
       </li>
       <li>
         <strong>Penalty exposure</strong> &mdash; per-jurisdiction
-        monetised estimate of your administrative-fine ceiling under
+        estimate, in euros, of your administrative-fine ceiling under
         each <abbr title="European Union">EU</abbr> member-state
         transposition. <span class="status status-inflight">in-flight, v0.3 target</span>
       </li>
@@ -80,8 +80,8 @@ import Base from "../layouts/Base.astro";
       hosted-service account, no
       telemetry, no dashboard.
     </p>
-    <pre><code># .github/workflows/eaa.yml &mdash; five lines, then your CI knows EAA
-uses: ariada-org/ariada/.github/workflows/eaa-audit.yml@v1
+    <pre tabindex="0"><code># .github/workflows/eaa.yml &mdash; five lines, then your CI knows EAA
+uses: ariada-org/ariada/.github/workflows/eaa-audit.yml@v0.1.0-rc.1
 with:
   urls: ["https://your-site.example/", "https://your-site.example/checkout"]
   locale: sv</code></pre>
@@ -97,7 +97,7 @@ with:
     <h3>Frontend developer shipping a web landing page</h3>
     <p>
       <strong>You ship a marketing site and product onboarding flows.</strong>
-      EAA 2025 has been live since 28&nbsp;June &mdash; your EU pricing
+      EAA 2025 has been live since 28&nbsp;June &mdash; your EU product-listing
       page, your checkout, your contact form, your accessibility
       statement are all in scope today. Drop
       <code>@ariada-org/wcag-rules-extended</code> next to your existing
@@ -139,7 +139,7 @@ with:
       <strong>You run the compliance pipeline for fifteen product teams.</strong>
       You do not want fifteen different EAA implementations. Publish
       one shared GitHub Actions reusable workflow
-      (<code>ariada-org/ariada@v1</code>, the one we ship)
+      (<code>ariada-org/ariada@v0.1.0-rc.1</code>, the current pre-release tag)
       once at the org level, and every product team's pull request
       gets uniform rule-pack execution, statement generation,
       penalty-exposure report, and self-cert artefact upload &mdash;
