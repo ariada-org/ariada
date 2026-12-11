@@ -122,6 +122,14 @@ describe('colorContrastAnalyzer', () => {
     expect(findings[0]?.wcagMapping).toEqual(['1.4.3']);
   });
 
+  it('never reports a serious 1.00:1: identical colours are a failed measurement, a question for review', async () => {
+    const snapshot = makeSnapshot([makeNode('1', '#a3a9b6', '#a3a9b6', 'Same colour')]);
+    const findings = await colorContrastAnalyzer.analyze(makeContext(snapshot));
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.severity).toBe('minor');
+    expect(findings[0]?.needsReview).toBe(true);
+  });
+
   it('uses the 3:1 threshold for large text', async () => {
     // mid-grey on white: contrast ratio ≈ 3.99:1 — fails normal (4.5), passes large (3).
     const normalNode = makeNode('1', '#949494', '#ffffff', 'normal');

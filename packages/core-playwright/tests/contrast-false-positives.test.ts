@@ -115,4 +115,42 @@ describe('contrast pass: no false serious findings', () => {
     expect(serious).toHaveLength(1);
     expect(serious[0]?.element.name).toContain('Genuinely low contrast');
   });
+
+  // Regression: a translucent card over a dark page resolved to the card's own
+  // RGB with its alpha dropped, so light text on rgba(255,255,255,0.04) measured
+  // 2.4:1 and text on a card tinted with its own colour measured 1.00:1.
+  const TRANSLUCENT = `
+    <style>
+      body { background: #0f1115; color: #f4f5f7; }
+      .card { background: rgba(255, 255, 255, 0.04); padding: 8px; }
+      .card p { color: #a3a9b6; margin: 0; }
+      .tint { background: rgba(163, 169, 182, 0.08); padding: 8px; }
+      .tint button { background: rgba(163, 169, 182, 0.12); color: #a3a9b6; border: 0; }
+      .halfink { color: rgba(244, 245, 247, 0.9); }
+    </style>
+    <div class="card"><p>Card text on a translucent card</p></div>
+    <div class="tint"><button>Copy tinted</button></div>
+    <p class="halfink">Slightly transparent text</p>`;
+
+  it('composites translucent backgrounds over what is behind them instead of dropping the alpha', async () => {
+    const findings = await contrastFindings(TRANSLUCENT);
+    expect(findings.map((f) => `${f.severity}:${f.element.name}:${f.message}`)).toEqual([]);
+  });
+
+  it('never reports a serious 1.00:1: a ratio of one is a measurement that cannot be trusted', async () => {
+    // A colour function the page cannot be parsed from here (no alpha handling can rescue it).
+    const findings = await contrastFindings(
+      '<style>body{background:#fff}.x{background:color-mix(in srgb, #777 50%, transparent);color:#777;padding:8px}</style><div class="x"><p style="margin:0;color:#777">Mixed colour text</p></div>',
+    );
+    const serious = findings.filter((f) => f.severity === 'serious' && /1\.0\d:1/.test(f.message));
+    expect(serious).toEqual([]);
+  });
+
+  it('still reports low contrast text on a translucent card as a violation', async () => {
+    const findings = await contrastFindings(
+      '<style>body{background:#fff}.c{background:rgba(0,0,0,0.04);padding:8px}</style><div class="c"><p style="margin:0;color:#aaa">Pale grey on a pale card</p></div>',
+    );
+    const f = findings.find((x) => (x.element.name ?? '').includes('Pale grey on a pale card'));
+    expect(f?.severity).toBe('serious');
+  });
 });

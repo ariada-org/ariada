@@ -136,9 +136,16 @@ function readContrastInputs(node: AXNode): NodeWithContrast | null {
   return { node, fg, bg, large, selector, text, review };
 }
 
+/** Below this the two colours are the same colour for every practical purpose. */
+const IMPLAUSIBLE_RATIO = 1.05;
+
 function findingFromNode(scanId: string, n: NodeWithContrast): Finding {
   const ratio = contrastRatio(n.fg, n.bg);
   const threshold = n.large ? LARGE_TEXT_RATIO : NORMAL_TEXT_RATIO;
+  // Text the same colour as its background is a measurement that failed, not a
+  // page nobody can read: never a violation, always a question.
+  const implausible = ratio < IMPLAUSIBLE_RATIO;
+  const review = n.review || implausible;
   const element: AXNodeRef = {
     // Names the element exactly: two paragraphs can carry the same text on
     // different backgrounds, and the name alone cannot tell them apart.
@@ -154,10 +161,10 @@ function findingFromNode(scanId: string, n: NodeWithContrast): Finding {
     ruleId: COLOR_CONTRAST_RULE_ID,
     // An undecided finding is a request to look, never a violation: it is
     // flagged `needsReview` and kept at the lowest severity.
-    severity: n.review ? 'minor' : 'serious',
+    severity: review ? 'minor' : 'serious',
     element,
-    message: n.review
-      ? `Contrast could not be determined reliably (background image or overlapping content); against the plain background colour it is ${ratio.toFixed(2)}:1, required ${threshold}:1${n.large ? ' for large text' : ''}. Needs manual review.`
+    message: review
+      ? `Contrast could not be determined reliably (${implausible ? 'foreground and background resolved to the same colour' : 'background image or overlapping content'}); against the plain background colour it is ${ratio.toFixed(2)}:1, required ${threshold}:1${n.large ? ' for large text' : ''}. Needs manual review.`
       : `Insufficient contrast ratio ${ratio.toFixed(2)}:1 (required ${threshold}:1${n.large ? ' for large text' : ''})`,
     criterion: 'WCAG 2.2 §1.4.3 Contrast (Minimum)',
     wcagMapping: ['1.4.3'],
@@ -165,8 +172,8 @@ function findingFromNode(scanId: string, n: NodeWithContrast): Finding {
       { framework: 'WCAG', code: '1.4.3' },
       { framework: 'EN 301 549', code: '9.1.4.3' },
     ],
-    confidence: n.review ? 0.5 : 0.95,
-    ...(n.review ? { needsReview: true } : {}),
+    confidence: review ? 0.5 : 0.95,
+    ...(review ? { needsReview: true } : {}),
   };
 }
 
