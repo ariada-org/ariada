@@ -7,9 +7,9 @@
 // bodies are the compiled ones.
 //
 // Released from that comparison on 2026-09-08. What holds this file now is
-// `tests/scripts/recovered-storybook-alt-discovery.test.ts`, written while the
-// comparison still matched, so it describes behaviour that was verified and not
-// behaviour that was assumed. The comparison was given up deliberately: the
+// a dedicated recovery test suite, written while the comparison still
+// matched, so it describes behaviour that was verified and not behaviour
+// that was assumed. The comparison was given up deliberately: the
 // compiled form asked the path twice — once for its kind and size, once for its
 // bytes — and between the two the path can come to mean a different file.
 //

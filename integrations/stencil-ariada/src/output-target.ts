@@ -7,9 +7,9 @@
 // the bodies are the compiled ones.
 //
 // Released from that comparison on 2026-09-08. What holds this file now is
-// `tests/scripts/recovered-stencil-output-target.test.ts`, written while the
-// comparison still matched, so it describes behaviour that was verified and not
-// behaviour that was assumed. The comparison was given up deliberately: the
+// a dedicated recovery test suite, written while the comparison still
+// matched, so it describes behaviour that was verified and not behaviour
+// that was assumed. The comparison was given up deliberately: the
 // compiled form asked a path whether it was reachable before reading it, which
 // the read answers for itself a moment later and about a file rather than a
 // path — so the check bought nothing but the gap between the two answers.

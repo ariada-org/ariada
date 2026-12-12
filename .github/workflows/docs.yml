@@ -103,12 +103,11 @@ jobs:
 
       - name: Install Playwright browsers
         if: steps.est.outputs.da == '1'
-        # `pnpm exec playwright` fails at the workspace root because no root-level
-        # package declares playwright directly (it is transitive via
-        # @ariada-org/core → core-playwright). Use the version-pinned dlx form so
-        # the chromium browser the a11y gate's scanner needs is installed into the
-        # shared playwright cache regardless of workspace hoisting.
-        run: pnpm dlx playwright@1.49.0 install --with-deps chromium
+        # Install through core-playwright so the browser build matches the
+        # playwright version in the lockfile. The previous dlx pin (1.49.0)
+        # installed an older browser than the scanner's playwright expects,
+        # and every page then failed with "Executable doesn't exist".
+        run: pnpm --filter "@ariada-org/core-playwright" exec playwright install --with-deps chromium
 
       - name: Cobbler's Shoes — axe-core 0-violation gate
         if: steps.est.outputs.da == '1'
