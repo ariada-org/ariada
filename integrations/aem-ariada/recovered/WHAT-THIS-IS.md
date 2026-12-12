@@ -23,3 +23,5 @@ changing anything they were right about.
 So what is here is evidence, kept verbatim. Adopting it — into the workspace,
 onto the published packages instead of the shim, with its gates actually
 running — is the next piece of work, and a separate one.
+
+The archive's manifest is kept beside this note as `package.json.evidence`, not `package.json`: nothing may read an evidence record as a live package manifest (dependency scanners included). Its bytes are the archive's, verbatim.

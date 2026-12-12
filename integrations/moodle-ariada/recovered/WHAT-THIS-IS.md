@@ -20,3 +20,5 @@ schemas, templates, examples, configuration, documentation.
 Recovering the source itself means reading it back out of the compiled modules.
 That route is proven but it is separate work. When it is done, this directory's
 contents move up to the root and become a package again.
+
+The archive's manifest is kept beside this note as `package.json.evidence`, not `package.json`: nothing may read an evidence record as a live package manifest (dependency scanners included). Its bytes are the archive's, verbatim.
