@@ -5,16 +5,17 @@ name: actionlint
 # Catches the kind of bugs that the Trivy supply-chain attack (March 2026) exploited.
 
 on:
+  # No paths: filter here, deliberately. actionlint is a required status
+  # check on main (branch protection) and in the conveyor's phase-B verdict
+  # (scripts/release-pipeline.sh DEFAULT_REQUIRED_CHECKS). A paths filter
+  # means commits that touch no workflow file produce NO actionlint run at
+  # all, so the check stays absent — and absent reads as pending forever:
+  # the conveyor burned a full 7200s cycle on it five times (issue #1146).
+  # The lint takes seconds; run it on everything.
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/**.yml'
-      - '.github/workflows/**.yaml'
   pull_request:
     branches: [main]
-    paths:
-      - '.github/workflows/**.yml'
-      - '.github/workflows/**.yaml'
   workflow_dispatch:
 
 permissions:
