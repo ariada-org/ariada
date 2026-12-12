@@ -26,10 +26,11 @@ export function findingFingerprint(report: AriadaReport, finding: AriadaFinding)
 	return createHash('sha256').update(stable).digest('hex');
 }
 
-// Псевдоним типа, а не интерфейс, и это не вкусовщина: интерфейсу TypeScript
-// не даёт неявной индексной сигнатуры, а рабочий процесс принимает объект,
-// у которого она есть. Предмет от этого не меняется ни на поле — меняется
-// только то, признаёт ли его чужой тип объектом JSON, каким он и является.
+// A type alias, not an interface, and that is not a matter of taste:
+// TypeScript gives an interface no implicit index signature, while a
+// workflow accepts an object that has one. The subject does not change by a
+// single field — only whether a foreign type recognises it as the JSON
+// object it is changes.
 export type AriadaItemPayload = {
 	scanId: string;
 	completedAt?: string;
@@ -51,9 +52,10 @@ export function reportToItems(reportInput: unknown): AriadaItemPayload[] {
 	}));
 }
 
-// Объявленный тип — тот, который и возвращается. `Record<string, unknown>`
-// выбрасывал всё, что здесь известно, и заодно делал предмет непригодным
-// для рабочего процесса: `unknown` шире, чем значение, которое тот берёт.
+// The declared type is the one that is actually returned.
+// `Record<string, unknown>` threw away everything known here, and at the
+// same time made the subject unusable for a workflow: `unknown` is wider
+// than the value a workflow takes.
 export type AriadaCompletionPayload = {
 	event: 'scan.completed';
 	scanId: string;
