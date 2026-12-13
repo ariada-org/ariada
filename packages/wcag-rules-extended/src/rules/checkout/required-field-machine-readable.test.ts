@@ -182,7 +182,7 @@ describe('checkout/required-field-machine-readable — check', () => {
   });
 
   it('PASSES with Cyrillic "обязательно" label and required attr', () => {
-    // Word "обязательно" not in current regex but star * also marks it.
+    // The Russian word for "required" is not in the current regex, but the star * also marks it.
     const document = setBodyFromFragment(`
       <form>
         <label for="x">Имя * (обязательно)</label>

@@ -110,7 +110,7 @@ describe('checkout/order-confirmation-focus — check', () => {
     const document = setBodyFromFragment(
       `<section aria-live="polite"><h1>Спасибо за заказ ✨</h1></section>`,
     );
-    // "Спасибо" likely not in token list — adjust to use English equivalent.
+    // The Russian thank-you word is likely not in the token list — adjust to use the English equivalent.
     // Test: confirms behaviour on non-English heading (likely SKIPS).
     expect(check(document.querySelector('h1')!)).toBe(true);
   });
