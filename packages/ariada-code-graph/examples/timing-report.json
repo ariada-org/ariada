@@ -1,0 +1,15 @@
+{
+  "generatedAt": "2026-12-11T12:24:17.796Z",
+  "machineLoadAverage": [745.8, 704.4, 911.9],
+  "files": 120,
+  "changedFiles": 10,
+  "nodes": 599,
+  "edges": 839,
+  "backend": "sqlite",
+  "fullBuildMs": 115.1,
+  "applyChangeMs": 18.6,
+  "speedup": 6.2,
+  "affectedNodes": 40,
+  "version": 1,
+  "note": "Absolute times vary with machine load; the full-vs-incremental ratio is the claim."
+}
