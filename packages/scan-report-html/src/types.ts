@@ -62,6 +62,11 @@ export interface ScanFinding {
   helpUrl?: string;
   /** WCAG 2.2 SC numbers this finding maps to (e.g. ['1.4.3', '1.4.11']). */
   wcag: string[];
+  /**
+   * Calibrated triage priority score (higher = fix sooner) when a
+   * triage pass scored this finding. Absent = unscored.
+   */
+  triageScore?: number;
   /** Nodes affected. */
   nodes: ViolationNode[];
 }

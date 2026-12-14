@@ -56,11 +56,29 @@ export function bandFromScore(score: number): ScoreBand {
   return 'non-compliant';
 }
 
+/** Which ordering the action-items list uses for a finding set. */
+export type ActionItemsOrdering = 'triage-score' | 'severity-weight';
+
+/**
+ * The ordering in force for a finding set: calibrated triage scores
+ * when at least one finding carries one, severity weights otherwise.
+ * Reports state which one they used.
+ */
+export function orderingMode(findings: readonly ScanFinding[]): ActionItemsOrdering {
+  return findings.some((finding) => finding.triageScore !== undefined)
+    ? 'triage-score'
+    : 'severity-weight';
+}
+
 /**
  * Compute the prioritised top-N action items.
  *
  *   priority = severity_weight * affected_nodes
  *   top_N = sort_desc(findings, priority).slice(0, N)
+ *
+ * When any finding carries a triage score, scored findings come
+ * first by that score (severity weight breaks ties); unscored
+ * findings follow in legacy severity-weight order.
  */
 export function topActionItems(
   findings: readonly ScanFinding[],
@@ -71,7 +89,20 @@ export function topActionItems(
     const nodeCount = finding.nodes.length === 0 ? 1 : finding.nodes.length;
     return { finding, priority: weight * nodeCount };
   });
-  scored.sort((a, b) => b.priority - a.priority);
+  if (orderingMode(findings) === 'triage-score') {
+    scored.sort((a, b) => {
+      const aScore = a.finding.triageScore;
+      const bScore = b.finding.triageScore;
+      if (aScore !== undefined && bScore !== undefined) {
+        return bScore - aScore || b.priority - a.priority;
+      }
+      if (aScore !== undefined) return -1;
+      if (bScore !== undefined) return 1;
+      return b.priority - a.priority;
+    });
+  } else {
+    scored.sort((a, b) => b.priority - a.priority);
+  }
   return scored.slice(0, limit).map((entry) => entry.finding);
 }
 

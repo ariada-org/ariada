@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bandFromScore,
   computeComplianceScore,
+  orderingMode,
   severityBreakdown,
   topActionItems,
 } from '../../src/score.js';
@@ -112,5 +113,34 @@ describe('severityBreakdown', () => {
       moderate: 0,
       minor: 1,
     });
+  });
+});
+
+describe('triage-score ordering', () => {
+  const footer: ScanFinding = { ...finding('critical', 1), id: 'footer-icon', triageScore: 0.2 };
+  const checkout: ScanFinding = {
+    ...finding('moderate', 1),
+    id: 'checkout-button',
+    triageScore: 3.5,
+  };
+  const plain: ScanFinding = { ...finding('serious', 4), id: 'plain-serious' };
+
+  it('orderingMode reports severity-weight without scores', () => {
+    expect(orderingMode([finding('critical', 1), plain])).toBe('severity-weight');
+  });
+
+  it('orderingMode reports triage-score when any finding is scored', () => {
+    expect(orderingMode([footer, plain])).toBe('triage-score');
+  });
+
+  it('scored findings come first by score; unscored follow in severity order', () => {
+    const top = topActionItems([plain, footer, checkout], 3);
+    expect(top.map((f) => f.id)).toEqual(['checkout-button', 'footer-icon', 'plain-serious']);
+  });
+
+  it('equal scores fall back to severity weight', () => {
+    const a: ScanFinding = { ...finding('minor', 1), id: 'a', triageScore: 2 };
+    const b: ScanFinding = { ...finding('critical', 1), id: 'b', triageScore: 2 };
+    expect(topActionItems([a, b], 2).map((f) => f.id)).toEqual(['b', 'a']);
   });
 });

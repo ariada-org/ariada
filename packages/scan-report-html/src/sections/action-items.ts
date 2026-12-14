@@ -8,7 +8,7 @@
  */
 
 import { escapeHtml } from '../escape.js';
-import { topActionItems } from '../score.js';
+import { orderingMode, topActionItems } from '../score.js';
 import type { ScanFinding, Severity } from '../types.js';
 
 import { findingAnchorId, sortFindings } from './violation-card.js';
@@ -52,8 +52,12 @@ export function renderActionItems(findings: readonly ScanFinding[]): string {
     })
     .join('\n    ');
 
+  const orderingNote =
+    orderingMode(findings) === 'triage-score'
+      ? '\n  <p class="action-items__note">Ordered by triage score (calibrated classifier); unjudged findings follow in severity order.</p>'
+      : '';
   return `<section class="action-items" aria-labelledby="action-items-heading">
-  <h2 id="action-items-heading">Top ${Math.min(MAX_ITEMS, top.length)} action items</h2>
+  <h2 id="action-items-heading">Top ${Math.min(MAX_ITEMS, top.length)} action items</h2>${orderingNote}
   <ol class="action-items__list">
     ${items}
   </ol>

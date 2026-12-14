@@ -45,10 +45,11 @@ export type {
 export {
   bandFromScore,
   computeComplianceScore,
+  orderingMode,
   severityBreakdown,
   topActionItems,
 } from './score.js';
-export type { ScoreBand } from './score.js';
+export type { ActionItemsOrdering, ScoreBand } from './score.js';
 
 export { WCAG_22_SC_SLUG, wcagSCUrl } from './wcag-sc-slugs.js';
 

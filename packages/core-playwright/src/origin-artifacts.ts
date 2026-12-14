@@ -25,8 +25,8 @@ export interface ArtifactAnswer {
   body: string;
 }
 
-const NASHLOS_MIN = 200;
-const NASHLOS_MAX = 299;
+const FOUND_MIN = 200;
+const FOUND_MAX = 299;
 
 /**
  * Turn two answers into the artifacts record, or into nothing.
@@ -40,33 +40,34 @@ export function artifactsFromAnswers(
   llms: ArtifactAnswer,
 ): OriginArtifacts | undefined {
   const out: OriginArtifacts = {};
-  let sprosili = false;
+  let asked = false;
 
   if (robots.status !== null) {
-    sprosili = true;
-    out.robotsTxt = robots.status >= NASHLOS_MIN && robots.status <= NASHLOS_MAX ? robots.body : '';
+    asked = true;
+    out.robotsTxt = robots.status >= FOUND_MIN && robots.status <= FOUND_MAX ? robots.body : '';
   }
   if (llms.status !== null) {
-    sprosili = true;
-    out.llmsTxt = llms.status >= NASHLOS_MIN && llms.status <= NASHLOS_MAX ? llms.body : '';
+    asked = true;
+    out.llmsTxt = llms.status >= FOUND_MIN && llms.status <= FOUND_MAX ? llms.body : '';
   }
 
   // Neither could be asked: return nothing rather than an empty record. An
   // empty record is indistinguishable from "asked, and both are absent", which
   // is the confusion this whole module exists to prevent.
-  return sprosili ? out : undefined;
+  return asked ? out : undefined;
 }
 
 /** Ask one origin-level file, and never throw: a refusal is an answer of its own. */
-async function sprosit(page: Page, adres: string, timeoutMs: number): Promise<ArtifactAnswer> {
+async function askOrigin(page: Page, address: string, timeoutMs: number): Promise<ArtifactAnswer> {
   try {
-    // Через контекст страницы, а не отдельным клиентом: те же куки, тот же
-    // разбор имени и то же соединение, что у самой страницы. Отдельный клиент
-    // отвечал бы про другой запрос, чем тот, о котором отчитываемся.
-    const otvet = await page.request.get(adres, { timeout: timeoutMs, failOnStatusCode: false });
-    const status = otvet.status();
-    if (status < NASHLOS_MIN || status > NASHLOS_MAX) return { status, body: '' };
-    return { status, body: await otvet.text() };
+    // Through the page's own context, not a separate client: the same
+    // cookies, the same name resolution and the same connection as the page
+    // itself. A separate client would answer about a different request than
+    // the one being reported on.
+    const response = await page.request.get(address, { timeout: timeoutMs, failOnStatusCode: false });
+    const status = response.status();
+    if (status < FOUND_MIN || status > FOUND_MAX) return { status, body: '' };
+    return { status, body: await response.text() };
   } catch {
     return { status: null, body: '' };
   }
@@ -90,8 +91,8 @@ export async function fetchOriginArtifacts(
     return undefined;
   }
   const [robots, llms] = await Promise.all([
-    sprosit(page, `${origin}/robots.txt`, timeoutMs),
-    sprosit(page, `${origin}/llms.txt`, timeoutMs),
+    askOrigin(page, `${origin}/robots.txt`, timeoutMs),
+    askOrigin(page, `${origin}/llms.txt`, timeoutMs),
   ]);
   return artifactsFromAnswers(robots, llms);
 }

@@ -28,6 +28,11 @@ import { createLogger } from './logger.js';
 import { fetchOriginArtifacts } from './origin-artifacts.js';
 import { captureSnapshot } from './snapshot.js';
 
+// Consent handling lives in ./consent.js: settle pre-consent, freeze
+// cookies/network/HTML, then accept so the DOM snapshot sees the real
+// page — the two phases the snapshot's preConsentHtml/consent fields
+// exist to keep apart (issue #726 port).
+
 /**
  * Main orchestrator. One browser navigation; UnifiedSnapshot captured once;
  * analyzers fanned out in parallel; cross-domain detector aggregates.
@@ -94,11 +99,11 @@ export async function capture(url: string, opts: ScanOptions = {}): Promise<Unif
       consentOutcome.clicked ? await readCookies(handle.page) : pre.cookies,
     );
     snapshot.headers = collected.mainHeaders();
-    // Спросить у источника про его собственные файлы. До этого их не спрашивал
-    // никто: поле было объявлено, один разборщик его читал, и ни один путь не
-    // заполнял — отчего находка «файла нет» выносилась про любой сайт, включая
-    // те, что его отдают. Незаполненным поле остаётся только когда спросить не
-    // удалось, и тогда правила молчат.
+    // Ask the origin about its own files. Until now nobody asked: the field
+    // was declared, one parser read it, and no path filled it — so a
+    // "file missing" finding was reported for every site, including ones
+    // that serve the file. The field stays unset only when asking failed,
+    // and then the rules stay quiet.
     const artifacts = await fetchOriginArtifacts(handle.page, url, timeoutMs);
     if (artifacts !== undefined) snapshot.originArtifacts = artifacts;
     if (initialHtml) snapshot.initialHtml = initialHtml;

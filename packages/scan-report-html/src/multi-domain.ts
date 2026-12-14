@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Agonist Development AB
 // SPDX-License-Identifier: EUPL-1.2
 import type { MultiDomainReport } from '@ariada-org/core-engine';
+import { TRIAGE_RULE_IDS } from '@ariada-org/core-engine';
 
 import { escapeHtml } from './escape.js';
 
@@ -40,6 +41,7 @@ export function renderMultiDomainReport(report: MultiDomainReport): string {
       <h2 id="divergence-heading">Cross-site divergence</h2>
       ${renderDivergence(report)}
     </section>
+    ${renderTriage(report)}
   </main>
 </body>
 </html>
@@ -73,6 +75,38 @@ function renderInteractions(report: MultiDomainReport): string {
     .join('')}</ul>`;
 }
 
+function renderTriage(report: MultiDomainReport): string {
+  if (report.triage === undefined) return '';
+  const blocks: string[] = [];
+  for (const site of report.sites) {
+    const section = report.triage[site];
+    if (section === undefined) continue;
+    const findings = (report.grid[site]?.['accessibility'] ?? []).filter((finding) =>
+      TRIAGE_RULE_IDS.has(finding.ruleId),
+    );
+    const items = findings
+      .map(
+        (finding) =>
+          `<li><strong>${escapeHtml(finding.ruleId)}</strong> ${escapeHtml(finding.message)} <code>${escapeHtml(finding.element.selector)}</code></li>`,
+      )
+      .join('');
+    const unevaluated = section.unevaluated
+      .map((entry) => {
+        const detail = entry.detail === undefined ? '' : ` — ${escapeHtml(entry.detail)}`;
+        return `<li>unevaluated <code>${escapeHtml(entry.selector)}</code> (${escapeHtml(entry.ruleId)}): ${escapeHtml(entry.reason)}${detail}</li>`;
+      })
+      .join('');
+    blocks.push(
+      `<h3>${escapeHtml(site)}</h3>` +
+        `<p>provider ${escapeHtml(section.provider)} -&gt; ${escapeHtml(section.host)}, ${section.bytesSent} bytes sent, ${section.evaluated} evaluated, ${section.scored} scored, ${section.unevaluated.length} unevaluated</p>` +
+        (items === '' ? '' : `<ul>${items}</ul>`) +
+        (unevaluated === '' ? '' : `<ul>${unevaluated}</ul>`),
+    );
+  }
+  if (blocks.length === 0) return '';
+  return `<section aria-labelledby="triage-heading"><h2 id="triage-heading">Triage (semantic review)</h2>${blocks.join('')}</section>`;
+}
+
 function renderDivergence(report: MultiDomainReport): string {
   if (report.crossSite.divergence.length === 0) return '<p>No divergence detected.</p>';
   return `<ul>${report.crossSite.divergence
@@ -86,7 +120,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-ap
 main{max-width:1100px;margin:0 auto;padding:32px 20px 48px}
 header,section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:22px;margin:0 0 18px}
 .eyebrow{margin:0 0 8px;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:0}
-h1,h2,p{margin-top:0} h1{font-size:32px;line-height:1.15} h2{font-size:20px}
+h1,h2,h3,p{margin-top:0} h1{font-size:32px;line-height:1.15} h2{font-size:20px} h3{font-size:16px}
 table{width:100%;border-collapse:collapse;font-size:14px} th,td{border:1px solid var(--line);padding:10px;text-align:left;vertical-align:top}
 thead th{background:#eef3f8} td.pass{color:var(--ok);font-weight:700} td.fail{color:var(--bad);font-weight:700}
 ul{margin:0;padding-left:20px} li+li{margin-top:10px} code{background:#eef3f8;border-radius:4px;padding:1px 5px}
