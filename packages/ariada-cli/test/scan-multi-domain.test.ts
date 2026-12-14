@@ -18,7 +18,11 @@ import {
 import { describe, it, expect } from 'vitest';
 
 import { EXIT_OK, EXIT_VIOLATIONS, EXIT_INVALID_ARGS } from '../src/exit-codes.js';
-import { runMultiDomainScan } from '../src/subcommands/scan-multi-domain.js';
+import { ownVersion } from '../src/own-version.js';
+import {
+  runMultiDomainScan,
+  type AttributedMultiDomainReport,
+} from '../src/subcommands/scan-multi-domain.js';
 
 function buffers(): {
   stdout: Writable;
@@ -386,6 +390,42 @@ describe('runMultiDomainScan — default domain selection', () => {
     );
     expect(code).toBe(EXIT_OK);
     expect(scannedDomains).toEqual(['accessibility', 'privacy', 'security']);
+  });
+});
+
+describe('runMultiDomainScan — report attribution', () => {
+  it('stamps toolVersion and generatedAt on the emitted JSON report', async () => {
+    const b = buffers();
+    const dir = await mkdtemp(join(tmpdir(), 'ariada-multi-domain-attribution-'));
+    const before = Date.now();
+    try {
+      const code = await runMultiDomainScan(
+        ['http://a.local/'],
+        {
+          domains: ['accessibility'],
+          format: 'json',
+          outputDir: dir,
+          severityThreshold: 'critical',
+        },
+        b.stdout,
+        b.stderr,
+        stubs,
+      );
+      const after = Date.now();
+      expect(code).toBe(EXIT_OK);
+      const written = JSON.parse(
+        await readFile(join(dir, 'multi-domain-report.json'), 'utf8'),
+      ) as AttributedMultiDomainReport;
+      expect(written.toolVersion).toBe(ownVersion());
+      expect(written.generatedAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+      const at = Date.parse(written.generatedAt);
+      expect(Number.isFinite(at)).toBe(true);
+      expect(new Date(at).toISOString()).toBe(written.generatedAt);
+      expect(at).toBeGreaterThanOrEqual(before);
+      expect(at).toBeLessThanOrEqual(after);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

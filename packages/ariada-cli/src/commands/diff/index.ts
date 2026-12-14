@@ -12,3 +12,4 @@ export { runDiffInspect, type DiffInspectOptions } from './inspect.js';
 export { runDiffExplain, type DiffExplainOptions } from './explain.js';
 export { runDiffReplay, type DiffReplayOptions } from './replay.js';
 export { runDiffExempt, type DiffExemptOptions } from './exempt.js';
+export { runDiffTriage, type DiffTriageOptions, type DiffTriageReport } from './triage.js';

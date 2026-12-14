@@ -9,6 +9,7 @@ import {
   runDiffExplain,
   runDiffReplay,
   runDiffExempt,
+  runDiffTriage,
 } from './commands/diff/index.js';
 import { CliError, emitError } from './errors.js';
 import {
@@ -69,6 +70,9 @@ function buildMultiDomainOptions(opts: Record<string, unknown>): MultiDomainScan
   }
   if (typeof opts['timeoutMs'] === 'number') out.timeoutMs = opts['timeoutMs'];
   if (opts['allowPrivate'] === true) out.allowPrivate = true;
+  if (typeof opts['triage'] === 'string') out.triage = opts['triage'] as 'jev' | 'generic';
+  if (typeof opts['triageBaseUrl'] === 'string') out.triageBaseUrl = opts['triageBaseUrl'];
+  if (typeof opts['triageModel'] === 'string') out.triageModel = opts['triageModel'];
   return out;
 }
 
@@ -108,10 +112,10 @@ export function buildProgram(
       // a promise that whoever reads this can stop looking, and that is the
       // accusation accessibility tooling most often earns.
       'Scan one or more URLs across every registered domain — accessibility ' +
-        '(the automatable part of WCAG 2.2 AA and EN 301 549; run list-rules to ' +
-        'see which criteria), privacy, security, sustainability, structured-data ' +
-        'and ai-readiness — and render a combined report. Use --domains to narrow ' +
-        'to a subset, e.g. --domains accessibility,privacy.',
+        '(the automatable part of WCAG 2.2 AA and EN 301 549), privacy, security, ' +
+        'sustainability, structured-data and ai-readiness — and render a combined ' +
+        'report. Use --domains to narrow to a subset, e.g. --domains ' +
+        'accessibility,privacy. list-rules lists the accessibility rules only.',
     )
     .option('--output-dir <path>', 'Directory for machine-readable artefacts', './ariada-output')
     .option('--out <path>', 'Write the rendered HTML report to this file with --format html')
@@ -140,16 +144,23 @@ export function buildProgram(
       '--allow-private',
       'Permit scanning loopback/private/link-local URLs (off by default to block SSRF)',
     )
+    .option(
+      '--triage <provider>',
+      'Semantic triage provider: jev | generic (off by default; API key from $ARIADA_TRIAGE_API_KEY)',
+    )
+    .option('--triage-base-url <url>', 'Triage provider API root (gateway or self-hosted)')
+    .option('--triage-model <name>', 'Triage model name (required for --triage generic)')
     .action(async (urls: string[], opts: Record<string, unknown>) => {
       // The default is the full multi-domain scan over every registered domain.
       // `--domains` narrows it to a subset; `buildMultiDomainOptions` reads that
       // option and leaves it undefined (meaning "all domains") when absent.
-      exitCodeHolder.code = await runMultiDomainScan(
-        urls,
-        buildMultiDomainOptions(opts),
-        stdout,
-        stderr,
-      );
+      const multiOptions = buildMultiDomainOptions(opts);
+      // The CLI is the host: it reads the triage key from the
+      // environment and passes it to the provider constructor.
+      if (typeof process.env.ARIADA_TRIAGE_API_KEY === 'string') {
+        multiOptions.triageApiKey = process.env.ARIADA_TRIAGE_API_KEY;
+      }
+      exitCodeHolder.code = await runMultiDomainScan(urls, multiOptions, stdout, stderr);
     });
 
   program
@@ -171,7 +182,7 @@ export function buildProgram(
 
   program
     .command('list-rules')
-    .description('List every registered rule with WCAG SC and severity')
+    .description('List the registered accessibility rules with WCAG SC and severity')
     .option('--format <name>', 'Output format: human | json', 'human')
     .option('--pack <name>', 'Filter to pack: checkout | banking | statement | all', 'all')
     .action(async (opts: Record<string, unknown>) => {
@@ -190,6 +201,8 @@ export function buildProgram(
     .description('Export a scan or MultiDomainReport JSON as Git-anchored VPAT / EN evidence')
     .requiredOption('--out <path>', 'Write the rendered evidence artefact to this file')
     .option('--format <name>', 'Evidence format: vpat | en301549', 'vpat')
+    .option('--product-name <name>', 'Name of the checked product (default: domain of the first scanned surface)')
+    .option('--product-version <version>', 'Version of the checked product (default: "not specified"; the tool version is recorded separately as toolVersion)')
     .action(async (reportPath: string, opts: Record<string, unknown>) => {
       exitCodeHolder.code = await runEvidenceExport(
         reportPath,
@@ -198,6 +211,8 @@ export function buildProgram(
             ? { format: opts['format'] as 'vpat' | 'en301549' }
             : {}),
           ...(typeof opts['out'] === 'string' ? { out: opts['out'] } : {}),
+          ...(typeof opts['productName'] === 'string' ? { productName: opts['productName'] } : {}),
+          ...(typeof opts['productVersion'] === 'string' ? { productVersion: opts['productVersion'] } : {}),
         },
         stdout,
         stderr,
@@ -262,6 +277,32 @@ export function buildProgram(
       if (typeof opts['policy'] === 'string') o['policy'] = opts['policy'];
       if (typeof opts['out'] === 'string') o['out'] = opts['out'];
       exitCodeHolder.code = await runDiffGate(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        o as any,
+        stdout,
+        stderr,
+      );
+    });
+
+  diff
+    .command('triage')
+    .description('Judge new image alt / link texts from head vs base scans (advisory)')
+    .requiredOption('--head <path>', 'Path to head scan JSON (report envelope or ScanEvent stream)')
+    .requiredOption('--base <path>', 'Path to base scan JSON (report envelope or ScanEvent stream)')
+    .requiredOption('--provider <name>', 'Triage provider: jev | generic')
+    .option('--base-url <url>', 'Triage provider API root (gateway or self-hosted)')
+    .option('--model <name>', 'Triage model name (required for generic)')
+    .option('--out <file>', 'Write triage JSON to file (stdout summary always printed)')
+    .action(async (opts: Record<string, unknown>) => {
+      const o: Record<string, unknown> = {
+        head: opts['head'],
+        base: opts['base'],
+        triage: opts['provider'],
+      };
+      if (typeof opts['baseUrl'] === 'string') o['triageBaseUrl'] = opts['baseUrl'];
+      if (typeof opts['model'] === 'string') o['triageModel'] = opts['model'];
+      if (typeof opts['out'] === 'string') o['out'] = opts['out'];
+      exitCodeHolder.code = await runDiffTriage(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         o as any,
         stdout,

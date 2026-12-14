@@ -6,10 +6,15 @@ import { fileURLToPath } from 'node:url';
 
 import type {
   DomainModule,
+  Finding,
   MultiDomainReport,
   PropertySnapshot,
+  TriageReportSection,
+  UnifiedReport,
   UnifiedSnapshot,
 } from '@ariada-org/core-engine';
+import { applyTriagePass, TRIAGE_RULE_IDS } from '@ariada-org/core-engine';
+import type { TriageProvider } from '@ariada-org/semantic-triage';
 
 import { CliError, emitError } from '../errors.js';
 import {
@@ -19,11 +24,16 @@ import {
   EXIT_RUNTIME_ERROR,
   type ExitCode,
 } from '../exit-codes.js';
-import { proiskhozhdenie, type SProiskhozhdeniem } from '../proiskhozhdenie.js';
+import { provenance, type WithProvenance } from '../origin.js';
+import { ownVersion } from '../own-version.js';
 import { scanFailureCode } from '../scan-failure-code.js';
 
-import { renderMultiDomainReportHtml } from './render-multi-domain-report-html.js';
+import {
+  renderMultiDomainReportHtml,
+  renderSupplierLetterHtml,
+} from './render-multi-domain-report-html.js';
 import { renderMultiDomainReport } from './render-multi-domain-report.js';
+import { TRIAGE_KINDS, buildTriageProvider } from './triage-provider.js';
 
 /**
  *
@@ -44,6 +54,12 @@ export interface MultiDomainScanOptions {
    * with `--allow-private` for local development.
    */
   allowPrivate?: boolean;
+  /** Semantic triage provider kind; off when absent. */
+  triage?: 'jev' | 'generic';
+  triageBaseUrl?: string;
+  triageModel?: string;
+  /** Host-supplied API key (the parser reads ARIADA_TRIAGE_API_KEY). */
+  triageApiKey?: string;
 }
 
 const SEVERITY_RANK: Record<string, number> = {
@@ -65,6 +81,37 @@ type ScanFn = (input: {
   snapshots: readonly PropertySnapshot[];
   domains: readonly DomainModule[];
 }) => Promise<MultiDomainReport>;
+
+/**
+ * A multi-domain report carrying its own attribution at the top level.
+ *
+ * The signed conformity record's vocabulary (`docs/prd/CONFORMANCE_ATTESTATION_SPEC_v0.1.md`)
+ * names the producing tool's version under `method.tools[].version` and the
+ * moment of issue under `validity.issued`. This flat report is not that
+ * attestation predicate, so the same two facts ride here under the flat names
+ * the neighbouring tooling already speaks: `toolVersion` (as in the evidence
+ * emitter's `ReportMeta.toolVersion`) and `generatedAt` (the name the
+ * evidence importer's date resolver already reads from a saved report).
+ * Stamped once, at this emitter — never at a renderer — so every consumer of
+ * the report object (JSON writer, HTML and text renderers, evidence export)
+ * carries them. The core-engine report type does not declare these fields;
+ * they are added here, where the CLI knows its own version.
+ */
+export type AttributedMultiDomainReport = MultiDomainReport & {
+  /** Version of the tool that produced this report (`ownVersion()`). */
+  readonly toolVersion: string;
+  /** Moment this report was produced, canonical ISO-8601 UTC. */
+  readonly generatedAt: string;
+};
+
+/** Stamp a fresh report with who produced it and when. */
+function stampAttribution(report: MultiDomainReport): AttributedMultiDomainReport {
+  return {
+    ...report,
+    toolVersion: ownVersion(),
+    generatedAt: new Date().toISOString(),
+  };
+}
 
 /**
  * Run a multi-site, multi-domain scan: capture each URL once, run every selected
@@ -108,6 +155,15 @@ export async function runMultiDomainScan(
       return EXIT_INVALID_ARGS;
     }
     report = await scan({ snapshots, domains });
+    const triageProvider = buildTriageProvider(options);
+    if (triageProvider !== undefined && domains.some((domain) => domain.id === 'accessibility')) {
+      try {
+        report = await applyMultiDomainTriage(report, snapshots, triageProvider);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        stderr.write(`triage pass failed, continuing without it: ${message}\n`);
+      }
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const code = scanFailureCode(message);
@@ -115,10 +171,13 @@ export async function runMultiDomainScan(
     return EXIT_RUNTIME_ERROR;
   }
 
-  const writeFailure = await emitMultiDomainOutput(report, format, options, stdout, stderr);
+  // Attribution is stamped last, after any triage pass, so the moment and
+  // version describe the finished report every output form is built from.
+  const attributed = stampAttribution(report);
+  const writeFailure = await emitMultiDomainOutput(attributed, format, options, stdout, stderr);
   if (writeFailure !== undefined) return writeFailure;
 
-  return hasFindingsAtOrAbove(report, threshold) ? EXIT_VIOLATIONS : EXIT_OK;
+  return hasFindingsAtOrAbove(attributed, threshold) ? EXIT_VIOLATIONS : EXIT_OK;
 }
 
 /** What the arguments mean once every one of them has been checked. */
@@ -177,6 +236,23 @@ function checkMultiDomainArgs(
     return { ok: false, code: EXIT_INVALID_ARGS };
   }
 
+  if (options.triage !== undefined && !TRIAGE_KINDS.includes(options.triage)) {
+    emitError(
+      new CliError('E_INVALID_OPTION', `Unknown --triage: ${options.triage}`, {
+        allowed: [...TRIAGE_KINDS],
+      }),
+      stderr,
+    );
+    return { ok: false, code: EXIT_INVALID_ARGS };
+  }
+  if (options.triage === 'generic' && !options.triageModel) {
+    emitError(
+      new CliError('E_INVALID_OPTION', '--triage generic requires --triage-model <name>'),
+      stderr,
+    );
+    return { ok: false, code: EXIT_INVALID_ARGS };
+  }
+
   return {
     ok: true,
     args: {
@@ -215,6 +291,8 @@ async function emitMultiDomainOutput(
     const written = await writeHtml(report, options, stderr);
     if (written === undefined) return EXIT_RUNTIME_ERROR;
     stdout.write(`Wrote ${written}\n`);
+    const letterPath = await writeSupplierLetter(report, written, stderr);
+    if (letterPath) stdout.write(`Wrote ${letterPath}\n`);
   }
   return undefined;
 }
@@ -260,6 +338,9 @@ function hasFindingsAtOrAbove(report: MultiDomainReport, threshold: string): boo
   for (const site of report.sites) {
     for (const domain of report.domains) {
       for (const finding of report.grid[site]?.[domain] ?? []) {
+        // Triage findings are needs-review candidates, not violations:
+        // they must not fail the gate (issue #1001).
+        if (TRIAGE_RULE_IDS.has(finding.ruleId)) continue;
         const rank = SEVERITY_RANK[finding.severity] ?? 2;
         if (rank >= minRank) return true;
       }
@@ -277,14 +358,14 @@ async function writeJson(
   try {
     await mkdir(dir, { recursive: true });
     const dest = resolvePath(dir, 'multi-domain-report.json');
-    // Отчёт существует как доказательство, а доказательство обязано говорить,
-    // чем оно получено. Происхождение ставится первым полем, чтобы читатель
-    // встретил его прежде находок, а не искал в конце.
-    const sProiskhozhdeniem: SProiskhozhdeniem<MultiDomainReport> = {
-      producedBy: proiskhozhdenie(),
+    // The report exists as evidence, and evidence must say what produced it.
+    // Provenance is the first field, so the reader meets it before the
+    // findings rather than hunting for it at the end.
+    const withProvenance: WithProvenance<MultiDomainReport> = {
+      producedBy: provenance(),
       ...report,
     };
-    await writeFile(dest, `${JSON.stringify(sProiskhozhdeniem, null, 2)}\n`, 'utf8');
+    await writeFile(dest, `${JSON.stringify(withProvenance, null, 2)}\n`, 'utf8');
     return dest;
   } catch (err) {
     emitError(
@@ -306,6 +387,77 @@ async function writeHtml(
   try {
     await mkdir(resolvePath(dest, '..'), { recursive: true });
     await writeFile(dest, renderMultiDomainReportHtml(report), 'utf8');
+    return dest;
+  } catch (err) {
+    emitError(
+      new CliError('E_OUTPUT_WRITE', err instanceof Error ? err.message : String(err), {
+        outputFile: dest,
+      }),
+      stderr,
+    );
+    return undefined;
+  }
+}
+
+/**
+ * Run the triage pass per site over the captured snapshots and merge
+ * its findings into the accessibility grid cells. Per-site sections
+ * ride along on the report as `triage`.
+ */
+async function applyMultiDomainTriage(
+  report: MultiDomainReport,
+  snapshots: readonly PropertySnapshot[],
+  provider: TriageProvider,
+): Promise<MultiDomainReport> {
+  const grid: Record<string, Record<string, Finding[]>> = {};
+  for (const site of report.sites) {
+    grid[site] = { ...(report.grid[site] ?? {}) };
+  }
+  const sections: Record<string, TriageReportSection> = {};
+  for (const snapshot of snapshots) {
+    const shell: UnifiedReport = {
+      scanId: snapshot.scanId,
+      url: snapshot.url,
+      timestamp: snapshot.timestamp,
+      snapshot: snapshot as unknown as UnifiedSnapshot,
+      findings: {},
+      conflicts: [],
+      stats: {
+        totalViolations: 0,
+        durationMs: 0,
+        analyzersRun: [],
+        elementsScanned: snapshot.domOutline.length,
+      },
+    };
+    await applyTriagePass(shell, provider);
+    const triageFindings = shell.findings['accessibility'] ?? [];
+    const cell = grid[snapshot.url] ?? {};
+    if (triageFindings.length > 0) {
+      cell['accessibility'] = [...(cell['accessibility'] ?? []), ...triageFindings];
+      grid[snapshot.url] = cell;
+    }
+    if (shell.triage !== undefined) {
+      sections[snapshot.url] = shell.triage;
+    }
+  }
+  return { ...report, grid, triage: sections };
+}
+
+/**
+ * The supplier letter is a supplementary document beside the report: written
+ * only when systemic defects exist, and never failing the command — the
+ * report itself is already on disk when this runs.
+ */
+async function writeSupplierLetter(
+  report: MultiDomainReport,
+  reportPath: string,
+  stderr: NodeJS.WritableStream,
+): Promise<string | undefined> {
+  const letter = renderSupplierLetterHtml(report);
+  if (!letter) return undefined;
+  const dest = resolvePath(resolvePath(reportPath, '..'), 'supplier-letter.html');
+  try {
+    await writeFile(dest, letter, 'utf8');
     return dest;
   } catch (err) {
     emitError(

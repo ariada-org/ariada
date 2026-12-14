@@ -19,8 +19,12 @@ import {
 import { describe, it, expect } from 'vitest';
 
 import { EXIT_OK } from '../src/exit-codes.js';
-import type { SProiskhozhdeniem } from '../src/proiskhozhdenie.js';
-import { runMultiDomainScan } from '../src/subcommands/scan-multi-domain.js';
+import type { WithProvenance } from '../src/origin.js';
+import { ownVersion } from '../src/own-version.js';
+import {
+  runMultiDomainScan,
+  type AttributedMultiDomainReport,
+} from '../src/subcommands/scan-multi-domain.js';
 
 function devNull(): Writable {
   return new Writable({
@@ -38,20 +42,34 @@ const DEMO_FIXTURE_URL = new URL(
 );
 
 /**
- * Drops the one field that legitimately differs between two runs: the moment
- * the scan was taken. Everything else in the report -- including which tool and
- * which rule-pack versions produced it -- stays in the comparison, because a
- * change there IS a change in what the report asserts.
+ * Drops the fields that legitimately differ between two runs: the moments
+ * the scan was taken (`producedBy.scannedAt`, top-level `generatedAt`).
+ * Everything else in the report -- including which tool and which rule-pack
+ * versions produced it (`toolVersion` included) -- stays in the comparison,
+ * because a change there IS a change in what the report asserts.
  *
  * Comparing the moment would demand that two runs happen in the same
  * millisecond. It is checked separately instead, as a real instant.
  */
 function withoutTheMoment(report: unknown): unknown {
-  const seen = report as { producedBy?: Record<string, unknown> };
-  if (seen.producedBy === undefined) return report;
+  const seen = report as {
+    producedBy?: Record<string, unknown>;
+    generatedAt?: unknown;
+    toolVersion?: unknown;
+  };
+  // `generatedAt` is a moment, so it differs between any two runs; it is
+  // dropped here and checked on its own terms in the test body. `toolVersion`
+  // is a fact about the producing tool, not a moment: it stays in the
+  // comparison, so a fixture stamped by another version fails loudly.
+  if (seen.generatedAt !== undefined) {
+    expect(String(seen.generatedAt)).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
+  }
+  expect(typeof seen.toolVersion).toBe('string');
+  const { generatedAt: _generatedAt, ...top } = seen;
+  if (seen.producedBy === undefined) return top;
   const { scannedAt, ...rest } = seen.producedBy;
   expect(String(scannedAt)).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
-  return { ...(report as object), producedBy: rest };
+  return { ...top, producedBy: rest };
 }
 
 describe('website demo fixture — real, reproducible scan', () => {
@@ -84,10 +102,10 @@ describe('website demo fixture — real, reproducible scan', () => {
 
       const fresh = JSON.parse(
         await readFile(join(dir, 'multi-domain-report.json'), 'utf8'),
-      ) as SProiskhozhdeniem<MultiDomainReport>;
+      ) as WithProvenance<MultiDomainReport>;
       const committed = JSON.parse(
         await readFile(DEMO_FIXTURE_URL, 'utf8'),
-      ) as SProiskhozhdeniem<MultiDomainReport>;
+      ) as WithProvenance<MultiDomainReport>;
 
       // The committed website fixture must be exactly what a fresh run
       // produces -- proof it is real and reproducible, not hand-authored.
@@ -100,6 +118,15 @@ describe('website demo fixture — real, reproducible scan', () => {
       expect(fresh.producedBy?.tool).toBe('@ariada-org/cli');
       expect(Object.keys(fresh.producedBy?.components ?? {})).toContain(
         '@ariada-org/wcag-rules-extended',
+      );
+
+      // Top-level attribution (issue #759): the report itself, not only the
+      // JSON writer's nested provenance, says which tool produced it and when.
+      const attributed = fresh as unknown as Partial<AttributedMultiDomainReport>;
+      expect(attributed.toolVersion).toBe(ownVersion());
+      expect(String(attributed.generatedAt)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+      expect(new Date(Date.parse(String(attributed.generatedAt))).toISOString()).toBe(
+        attributed.generatedAt,
       );
 
       // Phase C definition-of-done shape, asserted explicitly so a future

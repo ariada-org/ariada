@@ -1,16 +1,19 @@
 // SPDX-FileCopyrightText: 2025-2026 Agonist Development AB
 // SPDX-License-Identifier: EUPL-1.2
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve as resolvePath } from 'node:path';
 import { promisify } from 'node:util';
 
-import type { Finding, MultiDomainReport } from '@ariada-org/core-engine';
+import type { MultiDomainReport } from '@ariada-org/core-engine';
 import {
+  allFindings,
+  criteriaOf,
   emitEn301549,
   emitVpat,
+  findingsToViolations,
   type ReportMeta,
-  type Violation,
+  type ScanLikeReport,
 } from '@ariada-org/evidence-emitter';
 
 import { CliError, emitError } from '../errors.js';
@@ -27,6 +30,12 @@ type EvidenceFormat = 'vpat' | 'en301549';
 export interface EvidenceExportOptions {
   format?: EvidenceFormat;
   out?: string;
+  /** Name of the checked product (`--product-name`). Defaults to the domain
+   *  of the first scanned surface. */
+  productName?: string;
+  /** Version of the checked product (`--product-version`). Defaults to
+   *  "not specified" — never our own commit, which is `toolVersion`. */
+  productVersion?: string;
 }
 
 /**
@@ -70,8 +79,12 @@ export async function runEvidenceExport(
   try {
     const report = JSON.parse(await readFile(inputPath, 'utf8')) as MultiDomainReport;
     const commitSha = await (hooks.getHeadSha ?? readHeadSha)();
-    const violations = findingsToViolations(report);
-    const meta = buildMeta(report, commitSha);
+    // The scan→violation mapping (including criterion normalisation) lives in
+    // the emitter package as the single source of truth. A local copy here is
+    // how `122` stopped reaching criterion 1.2.2 (bug B1).
+    const violations = findingsToViolations(report as unknown as ScanLikeReport);
+    const evaluationDate = await resolveEvaluationDate(report, inputPath);
+    const meta = buildMeta(report, commitSha, options, evaluationDate);
     const emitted = format === 'vpat' ? emitVpat(violations, meta) : emitEn301549(violations, meta);
     const json = JSON.stringify(emitted, null, 2);
     const signature = await hooks.sign?.({ commitSha, format, artifact: json });
@@ -105,72 +118,103 @@ async function readHeadSha(): Promise<string> {
   return stdout.trim();
 }
 
-function buildMeta(report: MultiDomainReport, commitSha: string): ReportMeta {
+function buildMeta(
+  report: MultiDomainReport,
+  commitSha: string,
+  options: EvidenceExportOptions,
+  evaluationDate: string,
+): ReportMeta {
   return {
-    productName: 'Ariada scanned property set',
-    productVersion: commitSha,
+    // B3: the checked product's name — explicit option, else the domain of
+    // the first scanned surface. Not an internal placeholder phrase.
+    productName: options.productName ?? domainOfFirstSurface(report),
+    // B4: the checked product's version and this tool's version are two
+    // different facts. Stamping our commit as the product's version was the bug.
+    productVersion: options.productVersion ?? 'not specified',
+    toolVersion: commitSha,
     evaluator: 'Ariada CLI evidence export',
-    evaluationDate: '1970-01-01',
+    evaluationDate,
     scope: report.sites.join(', '),
     methodology:
-      `Automated evidence export true at commit ${commitSha}. ` +
+      `Automated evidence export. Tool version (this scanner's commit): ${commitSha}; ` +
+      "the checked product's version is recorded separately as productVersion. " +
       'Auto-verified criteria come from machine-detected WCAG mappings. ' +
       'Manual review is required for criteria not covered by the scan input.',
   };
 }
 
-function findingsToViolations(report: MultiDomainReport): Violation[] {
-  const violations: Violation[] = [];
-  for (const finding of allFindings(report)) {
-    if (finding.domain !== 'accessibility') continue;
-    const wcag = wcagMappings(finding);
-    if (wcag.length === 0) continue;
-    violations.push({
-      id: finding.ruleId,
-      description: finding.message,
-      help: finding.message,
-      impact: finding.severity,
-      wcag,
-      en301549: enMappings(finding),
-      nodeCount: 1,
-      sampleSelectors: [finding.element.selector],
-    });
+/** Domain (hostname) of the first scanned surface, for the default product name. */
+function domainOfFirstSurface(report: MultiDomainReport): string {
+  const first = report.sites[0];
+  if (!first) return 'not specified';
+  try {
+    const hostname = new URL(first).hostname;
+    if (hostname) return hostname;
+  } catch {
+    // Not an absolute URL (a fixture label, a bare host/path): fall through.
   }
-  return violations;
-}
-
-function allFindings(report: MultiDomainReport): Finding[] {
-  const out: Finding[] = [];
-  for (const site of report.sites) {
-    for (const domain of report.domains) out.push(...(report.grid[site]?.[domain] ?? []));
-  }
-  return out;
+  const bare = first.split('/')[0]?.split(':')[0];
+  return bare && bare.length > 0 ? bare : first;
 }
 
 /**
- * Criterion codes reach us in more than one notation: bare (`1.1.1`) from the
- * rule packs, and prefixed (`SC 1.1.1`) from the regulatory mapping. They are
- * bucketed by exact string, so an unnormalised prefix produced a bucket that
- * matched no criterion in the catalogue and the criterion was reported as
- * supported. Reduce both to the bare dotted form before they are used as keys.
+ * B2: the evaluation date comes from the scan data — a timestamp recorded in
+ * the report JSON (`evaluationDate` / `generatedAt` / `scannedAt` /
+ * `timestamp`, top-level or under `meta` / `producedBy`) — and only then from
+ * the report file's own modification time, which is when the scan artefact
+ * was written. It is never a hardcoded epoch: an epoch candidate counts as
+ * absent and falls through to the next source.
  */
-function canonicalCriterion(code: string): string {
-  return code.trim().replace(/^(SC|WCAG)\s+/i, '');
+async function resolveEvaluationDate(report: MultiDomainReport, inputPath: string): Promise<string> {
+  const bag = report as unknown as Record<string, unknown>;
+  const candidates: unknown[] = [
+    bag['evaluationDate'],
+    bag['generatedAt'],
+    bag['scannedAt'],
+    bag['timestamp'],
+    nestedDate(bag['meta'], ['evaluationDate', 'generatedAt', 'scannedAt', 'timestamp']),
+    nestedDate(bag['producedBy'], ['scannedAt', 'generatedAt', 'timestamp', 'evaluationDate']),
+  ];
+  for (const candidate of candidates) {
+    const date = coerceDate(candidate);
+    if (date) return date;
+  }
+  const { mtime } = await stat(inputPath);
+  const fromFile = coerceDate(mtime.getTime());
+  if (fromFile) return fromFile;
+  // Unreachable for a real file (its mtime is a real instant); kept so the
+  // return type stays honest instead of inventing an epoch.
+  return mtime.toISOString().slice(0, 10);
 }
 
-function wcagMappings(finding: Finding): string[] {
-  const direct = finding.wcagMapping ?? [];
-  const regulatory =
-    finding.regulatoryMapping?.filter((r) => r.framework === 'WCAG').map((r) => r.code) ?? [];
-  return [...new Set([...direct, ...regulatory].map(canonicalCriterion))];
+function nestedDate(bag: unknown, keys: string[]): unknown {
+  if (typeof bag !== 'object' || bag === null) return undefined;
+  const record = bag as Record<string, unknown>;
+  for (const key of keys) {
+    if (record[key] !== undefined) return record[key];
+  }
+  return undefined;
 }
 
-function enMappings(finding: Finding): string[] {
-  return (
-    finding.regulatoryMapping?.filter((r) => r.framework === 'EN 301 549').map((r) => r.code) ?? []
-  );
+/** Coerce an ISO string / epoch-ms number / Date to YYYY-MM-DD, or undefined
+ *  when absent, unparseable, or the Unix epoch itself. */
+function coerceDate(value: unknown): string | undefined {
+  let ms: number | undefined;
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    ms = value;
+  } else if (typeof value === 'string' && value.length > 0) {
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed) && parsed > 0) ms = parsed;
+  }
+  if (ms === undefined) return undefined;
+  const iso = new Date(ms).toISOString();
+  // The epoch instant itself (1970-01-01T00:00:00.000Z) is the placeholder
+  // this bug shipped; a scan genuinely taken that day is not a real case.
+  return iso === '1970-01-01T00:00:00.000Z' ? undefined : iso.slice(0, 10);
 }
 
 function countManualReviewFindings(report: MultiDomainReport): number {
-  return allFindings(report).filter((finding) => wcagMappings(finding).length === 0).length;
+  return allFindings(report as unknown as ScanLikeReport).filter(
+    (finding) => criteriaOf(finding).length === 0,
+  ).length;
 }

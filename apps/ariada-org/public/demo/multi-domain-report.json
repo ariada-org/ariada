@@ -7,7 +7,7 @@
       "@ariada-org/core-playwright": "0.4.0",
       "@ariada-org/wcag-rules-extended": "0.1.0"
     },
-    "scannedAt": "2026-09-08T16:28:14.495Z"
+    "scannedAt": "2026-12-11T23:54:08.726Z"
   },
   "sites": ["fixture:cross-site-failing.html", "fixture:cross-site-passing.html"],
   "domains": ["accessibility", "privacy", "sustainability"],
@@ -207,5 +207,7 @@
         "passingSites": ["fixture:cross-site-passing.html"]
       }
     ]
-  }
+  },
+  "toolVersion": "0.3.1",
+  "generatedAt": "2026-12-11T23:54:08.715Z"
 }

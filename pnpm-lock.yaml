@@ -837,6 +837,9 @@ importers:
       '@ariada-org/scan-report-html':
         specifier: workspace:*
         version: link:../scan-report-html
+      '@ariada-org/semantic-triage':
+        specifier: workspace:*
+        version: link:../ariada-semantic-triage
       '@ariada-org/wcag-rules-extended':
         specifier: workspace:*
         version: link:../wcag-rules-extended

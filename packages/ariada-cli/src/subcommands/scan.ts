@@ -3,6 +3,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve as resolvePath } from 'node:path';
 
+import type { UnifiedReport } from '@ariada-org/core-engine';
+
 import { CliError, emitError } from '../errors.js';
 import {
   EXIT_OK,
@@ -11,13 +13,19 @@ import {
   EXIT_RUNTIME_ERROR,
   type ExitCode,
 } from '../exit-codes.js';
-import { proiskhozhdenie } from '../proiskhozhdenie.js';
+import { provenance } from '../origin.js';
 import { scanFailureCode } from '../scan-failure-code.js';
+
+import {
+  TRIAGE_KINDS,
+  buildTriageProvider,
+  type TriageCommandOptions,
+} from './triage-provider.js';
 
 /**
  *
  */
-export interface ScanOptions {
+export interface ScanOptions extends TriageCommandOptions {
   outputDir?: string;
   browser?: 'chromium' | 'firefox' | 'webkit';
   format?: 'human' | 'json' | 'both';
@@ -114,6 +122,23 @@ function checkScanArgs(
     return { ok: false, code: EXIT_INVALID_ARGS };
   }
 
+  if (options.triage !== undefined && !TRIAGE_KINDS.includes(options.triage)) {
+    emitError(
+      new CliError('E_INVALID_OPTION', `Unknown --triage: ${options.triage}`, {
+        allowed: [...TRIAGE_KINDS],
+      }),
+      stderr,
+    );
+    return { ok: false, code: EXIT_INVALID_ARGS };
+  }
+  if (options.triage === 'generic' && !options.triageModel) {
+    emitError(
+      new CliError('E_INVALID_OPTION', '--triage generic requires --triage-model <name>'),
+      stderr,
+    );
+    return { ok: false, code: EXIT_INVALID_ARGS };
+  }
+
   return {
     ok: true,
     args: {
@@ -197,6 +222,8 @@ function formatHuman(
   counts: Record<string, number>,
   fail: boolean,
   durationMs: number,
+  triageFindings: FindingLike[] = [],
+  triageSection?: UnifiedReport['triage'],
 ): string {
   const total = findings.length;
   const status = fail ? `✗ ${total} violation${total === 1 ? '' : 's'}` : '✓ 0 violations';
@@ -206,7 +233,134 @@ function formatHuman(
     .map((f) => `  • ${f.ruleId ?? 'unknown'} [${f.severity ?? '?'}] ${f.message ?? ''}`)
     .join('\n');
   const truncated = findings.length > 25 ? `\n  ... and ${findings.length - 25} more` : '';
-  return `ariada scan — ${url}\n\n  ${status} · ${breakdown}\n\n${body}${truncated}\n\n  Duration: ${Math.round(durationMs)} ms\n`;
+  let triageText = '';
+  if (triageSection !== undefined) {
+    const lines = triageFindings
+      .slice(0, 25)
+      .map((f) => `  • ${f.ruleId ?? 'unknown'} [needs-review] ${f.message ?? ''}`);
+    for (const entry of triageSection.unevaluated) {
+      const detail = entry.detail === undefined ? '' : ` — ${entry.detail}`;
+      lines.push(`  • unevaluated ${entry.selector} (${entry.ruleId}): ${entry.reason}${detail}`);
+    }
+    triageText =
+      `\n\n  Triage (${triageSection.provider} -> ${triageSection.host}, ` +
+      `${triageSection.bytesSent} bytes sent, ${triageSection.evaluated} evaluated, ` +
+      `${triageSection.scored} scored, ${triageSection.unevaluated.length} unevaluated):\n${lines.join('\n')}`;
+  }
+  return `ariada scan — ${url}\n\n  ${status} · ${breakdown}\n\n${body}${truncated}${triageText}\n\n  Duration: ${Math.round(durationMs)} ms\n`;
+}
+
+type ScanFunction = (
+  url: string,
+  opts: Record<string, unknown>,
+) => Promise<{ report: ReportLike }>;
+
+/** The injected scanner, or the real one lazy-loaded on first use. */
+function resolveScanFunction(coreScan: ScanFunction | undefined): ScanFunction {
+  return (
+    coreScan ??
+    (async (u: string, opts: Record<string, unknown>) => {
+      // Lazy-load to avoid Playwright import cost on validation-only paths.
+      const mod = (await import('@ariada-org/core-playwright')) as {
+        scan: ScanFunction;
+      };
+      return mod.scan(u, opts);
+    })
+  );
+}
+
+/**
+ * Run the scanner, reporting its failure here so the caller decides the
+ * exit code in one place.
+ */
+async function scanReportOrFailure(
+  scanFn: ScanFunction,
+  args: CheckedScanArgs,
+  stderr: NodeJS.WritableStream,
+): Promise<{ ok: true; report: ReportLike } | { ok: false }> {
+  try {
+    const result = await scanFn(args.url, {
+      timeoutMs: args.timeoutMs,
+      playwright: { browser: args.browser, headless: true },
+    });
+    return { ok: true, report: result.report };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    emitError(new CliError(scanFailureCode(message), message, { url: args.url }), stderr);
+    return { ok: false };
+  }
+}
+
+/**
+ * The configured triage pass, when one is configured.
+ *
+ * Needs-review findings are questions, not violations: the caller keeps
+ * them out of the counts and the exit gate, and renders them in their own
+ * section. A pass that fails is reported and the scan carries on; the
+ * rule-id set is read before the pass runs, so those findings stay
+ * questions even then.
+ */
+async function applyConfiguredTriage(
+  options: ScanOptions,
+  report: ReportLike,
+  stderr: NodeJS.WritableStream,
+): Promise<ReadonlySet<string>> {
+  const triageProvider = buildTriageProvider(options);
+  if (triageProvider === undefined) return new Set();
+  let triageRuleIds: ReadonlySet<string> = new Set();
+  try {
+    const engine = await import('@ariada-org/core-engine');
+    triageRuleIds = engine.TRIAGE_RULE_IDS;
+    await engine.applyTriagePass(report as unknown as UnifiedReport, triageProvider);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    stderr.write(`triage pass failed, continuing without it: ${message}\n`);
+  }
+  return triageRuleIds;
+}
+
+/**
+ * The JSON envelope, when the format asks for one.
+ *
+ * Hands back the exit code for an unwritable output, and undefined when
+ * there is nothing to report, so every exit code stays decided by the
+ * caller.
+ */
+async function writeScanEnvelopeIfRequested(
+  args: CheckedScanArgs,
+  report: ReportLike,
+  findings: FindingLike[],
+  counts: Record<string, number>,
+  fail: boolean,
+  startedAt: number,
+  durationMs: number,
+  stdout: NodeJS.WritableStream,
+  stderr: NodeJS.WritableStream,
+): Promise<ExitCode | undefined> {
+  if (args.format !== 'json' && args.format !== 'both') return undefined;
+  const envelope = {
+    $schema: 'https://ariada.org/schemas/cli-scan.v1.json',
+    // The scan time is taken from the pass itself, not from the moment of
+    // writing: the report says when we looked, not when it was serialised.
+    producedBy: provenance(() => new Date(startedAt)),
+    url: args.url,
+    scanId: report.scanId,
+    startedAt: new Date(startedAt).toISOString(),
+    completedAt: new Date(startedAt + durationMs).toISOString(),
+    durationMs,
+    summary: {
+      total: findings.length,
+      byImpact: counts,
+    },
+    report,
+    exitCode: fail ? EXIT_VIOLATIONS : EXIT_OK,
+  };
+  const fault = await writeScanJson(args.outputDir, envelope, args.format === 'json', stdout);
+  if (fault) {
+    emitError(new CliError('E_OUTPUT_WRITE', fault.message, { outputDir: args.outputDir }), stderr);
+    return EXIT_RUNTIME_ERROR;
+  }
+  return undefined;
 }
 
 /**
@@ -223,70 +377,52 @@ export async function runScan(
   options: ScanOptions,
   stdout: NodeJS.WritableStream = process.stdout,
   stderr: NodeJS.WritableStream = process.stderr,
-  coreScan?: (url: string, opts: Record<string, unknown>) => Promise<{ report: ReportLike }>,
+  coreScan?: ScanFunction,
 ): Promise<ExitCode> {
   const checked = checkScanArgs(url, options, stderr);
   if (!checked.ok) return checked.code;
-  const { url: scanUrl, threshold, browser, format, outputDir, timeoutMs } = checked.args;
-
-  const scanFn =
-    coreScan ??
-    (async (u: string, opts: Record<string, unknown>) => {
-      // Lazy-load to avoid Playwright import cost on validation-only paths.
-      const mod = (await import('@ariada-org/core-playwright')) as {
-        scan: (u: string, o: Record<string, unknown>) => Promise<{ report: ReportLike }>;
-      };
-      return mod.scan(u, opts);
-    });
+  const args = checked.args;
 
   const startedAt = Date.now();
-  let report: ReportLike;
-  try {
-    const result = await scanFn(scanUrl, {
-      timeoutMs,
-      playwright: { browser, headless: true },
-    });
-    report = result.report;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    const code = scanFailureCode(message);
-    emitError(new CliError(code, message, { url: scanUrl }), stderr);
-    return EXIT_RUNTIME_ERROR;
-  }
+  const scanned = await scanReportOrFailure(resolveScanFunction(coreScan), args, stderr);
+  if (!scanned.ok) return EXIT_RUNTIME_ERROR;
+  const report = scanned.report;
   const durationMs = Date.now() - startedAt;
 
-  const findings = flattenFindings(report);
+  const triageRuleIds = await applyConfiguredTriage(options, report, stderr);
+
+  const allFindings = flattenFindings(report);
+  const triageFindings = allFindings.filter((f) => triageRuleIds.has(f.ruleId ?? ''));
+  const findings = allFindings.filter((f) => !triageRuleIds.has(f.ruleId ?? ''));
   const counts = countByImpact(findings);
-  const fail = shouldFail(findings, threshold);
+  const fail = shouldFail(findings, args.threshold);
 
-  if (format === 'human' || format === 'both') {
-    stdout.write(formatHuman(scanUrl, findings, counts, fail, durationMs));
+  if (args.format === 'human' || args.format === 'both') {
+    stdout.write(
+      formatHuman(
+        args.url,
+        findings,
+        counts,
+        fail,
+        durationMs,
+        triageFindings,
+        (report as unknown as UnifiedReport).triage,
+      ),
+    );
   }
 
-  if (format === 'json' || format === 'both') {
-    const envelope = {
-      $schema: 'https://ariada.org/schemas/cli-scan.v1.json',
-      // Время снятия берётся у самого прохода, а не у момента записи: отчёт
-      // говорит, когда смотрели, а не когда его сериализовали.
-      producedBy: proiskhozhdenie(() => new Date(startedAt)),
-      url: scanUrl,
-      scanId: report.scanId,
-      startedAt: new Date(startedAt).toISOString(),
-      completedAt: new Date(startedAt + durationMs).toISOString(),
-      durationMs,
-      summary: {
-        total: findings.length,
-        byImpact: counts,
-      },
-      report,
-      exitCode: fail ? EXIT_VIOLATIONS : EXIT_OK,
-    };
-    const fault = await writeScanJson(outputDir, envelope, format === 'json', stdout);
-    if (fault) {
-      emitError(new CliError('E_OUTPUT_WRITE', fault.message, { outputDir }), stderr);
-      return EXIT_RUNTIME_ERROR;
-    }
-  }
+  const writeFaultCode = await writeScanEnvelopeIfRequested(
+    args,
+    report,
+    findings,
+    counts,
+    fail,
+    startedAt,
+    durationMs,
+    stdout,
+    stderr,
+  );
+  if (writeFaultCode !== undefined) return writeFaultCode;
 
   return fail ? EXIT_VIOLATIONS : EXIT_OK;
 }
