@@ -76,7 +76,7 @@ ${freshnessBanner}
   <dt>${escapeHtml(i18n.meta.methodology)}</dt>
   <dd>${escapeHtml(meta.methodology)}</dd>
 </dl>
-<div class="summary-stats" aria-label="${escapeHtml(i18n.headings.summary)}">
+<div class="summary-stats">
 ${statsBar}
 </div>
 </section>`;
