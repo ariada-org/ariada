@@ -43,6 +43,8 @@
   "files": [
     "dist",
     "dist-cjs",
+    "!dist/**/*.test.*",
+    "!dist-cjs/**/*.test.*",
     "README.md",
     "LICENSE",
     "NOTICE",

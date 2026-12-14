@@ -182,11 +182,11 @@ describe('a hostile hostname does not become the slow part', () => {
     // millisecond, the same order as a single descheduling, so a lone reading is
     // mostly noise. Twenty repetitions put both sides above that floor and scale
     // together, which is what keeps the ratio meaningful under load.
-    const POVTOROV = 20;
-    const izmerit = (separatorov: number): number => {
-      const hostile = `${'%'.repeat(separatorov)}\n`;
+    const REPETITIONS = 20;
+    const measure = (separators: number): number => {
+      const hostile = `${'%'.repeat(separators)}\n`;
       const started = performance.now();
-      for (let i = 0; i < POVTOROV; i += 1) expect(isPrivateIpv6(hostile)).toBe(false);
+      for (let i = 0; i < REPETITIONS; i += 1) expect(isPrivateIpv6(hostile)).toBe(false);
       return performance.now() - started;
     };
 
@@ -194,20 +194,20 @@ describe('a hostile hostname does not become the slow part', () => {
     // slower, so the smallest observation is closest to the cost of the work. A
     // single reading reproduced the original problem in a new form in a sibling
     // package, where parallel suites pushed the ratio to 65 with no code change.
-    const deshevle_vsego = (separatorov: number, raz = 5): number => {
-      let luchshee = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < raz; i += 1) luchshee = Math.min(luchshee, izmerit(separatorov));
-      return luchshee;
+    const cheapestOf = (separators: number, runs = 5): number => {
+      let best = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < runs; i += 1) best = Math.min(best, measure(separators));
+      return best;
     };
 
-    izmerit(5_000); // warm the path
-    const maloe = Math.max(deshevle_vsego(5_000), 0.05);
-    const bolshoe = deshevle_vsego(50_000);
+    measure(5_000); // warm the path
+    const small = Math.max(cheapestOf(5_000), 0.05);
+    const large = cheapestOf(50_000);
 
     // Ten times the input. Linear work grows about tenfold, quadratic about a
     // hundredfold; forty sits between them and stays there on a loaded machine,
     // because both sides are measured in the same run.
-    expect(bolshoe / maloe).toBeLessThan(40);
+    expect(large / small).toBeLessThan(40);
   });
 
   it('still cuts a real zone identifier', () => {
