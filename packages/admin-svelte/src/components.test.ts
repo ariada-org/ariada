@@ -12,7 +12,7 @@ import { compile } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
 
 const SRC = dirname(fileURLToPath(import.meta.url));
-const COMPONENTS = readdirSync(SRC).filter((name) => name.endsWith('.svelte')).sort((odin, drugoy) => odin.localeCompare(drugoy, 'en'));
+const COMPONENTS = readdirSync(SRC).filter((name) => name.endsWith('.svelte')).sort((left, right) => left.localeCompare(right, 'en'));
 const SOURCES = Object.fromEntries(
   readdirSync(SRC)
     .filter((name) => name.endsWith('.svelte') || name.endsWith('.ts') || name.endsWith('.css'))
@@ -73,10 +73,10 @@ describe('package invariants', () => {
     // some source matched. Naming the offenders in the value under test puts
     // them in the failure output — and lists all of them instead of stopping at
     // the first.
-    const chuzhie = allSources
+    const offenders = allSources
       .filter(([, source]) => /\bfrom\s+'(react|react-dom|antd|@ant-design\/[^']+)'/.test(source))
       .map(([name]) => name);
-    expect(chuzhie).toEqual([]);
+    expect(offenders).toEqual([]);
   });
 
   it('the stylesheet is plain CSS — no Tailwind directive and no preprocessor', () => {
@@ -95,10 +95,10 @@ describe('package invariants', () => {
   });
 
   it('carries no product name — a render layer draws whatever the contract declares', () => {
-    const nazvavshie = allSources
+    const named = allSources
       .filter(([name]) => name !== 'format.ts') // DEFAULT_WIKI holds the shared wiki host
       .filter(([, source]) => /\b(fap\.nu|fapnu|novostnik|projectology|smartcj|tradeexpert)\b/.test(source.toLowerCase()))
       .map(([name]) => name);
-    expect(nazvavshie).toEqual([]);
+    expect(named).toEqual([]);
   });
 });

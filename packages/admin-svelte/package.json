@@ -42,12 +42,13 @@
   "files": [
     "dist",
     "src",
+    "!src/**/*.test.ts",
     "README.md"
   ],
   "peerDependencies": {
     "@ariada-org/admin-surface": ">=0.1.0",
     "ag-grid-community": ">=36",
-    "svelte": ">=5"
+    "svelte": ">=5.20.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

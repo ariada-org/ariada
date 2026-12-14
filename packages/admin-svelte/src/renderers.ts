@@ -41,18 +41,19 @@ import { actionIconSvg } from './icons';
 
 /** the pinned actions column id — the one column the grid adds itself. */
 /**
- * Порядковый номер для идентификатора в разметке.
+ * A serial number for the identifier in the markup.
  *
- * Раньше здесь стоял `Math.random()`, и служба анализа была права, пометив его:
- * не потому, что тут есть тайна, а потому, что генератор псевдослучайных чисел в
- * поставляемом коде читается как попытка получить непредсказуемое. Здесь нужно
- * не непредсказуемое, а РАЗНОЕ — и счётчик даёт это точно, без вероятности
- * совпадения, которая у семи знаков из тридцати шести всё-таки есть.
+ * `Math.random()` used to stand here, and the analysis service was right to
+ * flag it: not because there is a secret here, but because a pseudo-random
+ * generator in shipped code reads as an attempt to obtain the unpredictable.
+ * What is needed here is not unpredictable but DIFFERENT — and a counter
+ * gives exactly that, without the collision probability that seven base-36
+ * characters still carry.
  */
-let poryadkovyj = 0;
-const sleduyushchijNomer = (): string => {
-	poryadkovyj += 1;
-	return String(poryadkovyj);
+let serial = 0;
+const nextNumber = (): string => {
+	serial += 1;
+	return String(serial);
 };
 
 export const ACTIONS_COLUMN_ID = 'actions';
@@ -316,7 +317,7 @@ class MetricHeader {
     const rect = anchor.getBoundingClientRect();
     popover.style.left = `${Math.max(8, Math.min(rect.left - 8, window.innerWidth - 360))}px`;
     popover.style.top = `${rect.bottom + 8}px`;
-    popover.id = popover.id || `adm-popover-${sleduyushchijNomer()}`;
+    popover.id = popover.id || `adm-popover-${nextNumber()}`;
     popover.setAttribute('role', 'tooltip');
     document.body.append(popover);
     this.popover = popover;
@@ -333,8 +334,8 @@ class MetricHeader {
     this.popover?.remove();
     this.popover = null;
     this.closeTimer = null;
-    // Снять отметку обязательно: элемент, говорящий «раскрыто» о том, чего нет,
-    // хуже, чем не говорящий ничего.
+    // Clearing the mark is mandatory: an element that says "expanded" about
+    // something that is not there is worse than one that says nothing.
     this.anchor?.setAttribute('aria-expanded', 'false');
     this.anchor?.removeAttribute('aria-describedby');
   }

@@ -90,11 +90,11 @@ function element(tagName: string): FakeElement {
 }
 
 let body: FakeElement;
-let ranee: { document?: unknown; window?: unknown };
+let previous: { document?: unknown; window?: unknown };
 
 beforeEach(() => {
   body = element('body');
-  ranee = {
+  previous = {
     document: (globalThis as Record<string, unknown>).document,
     window: (globalThis as Record<string, unknown>).window,
   };
@@ -103,8 +103,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  (globalThis as Record<string, unknown>).document = ranee.document;
-  (globalThis as Record<string, unknown>).window = ranee.window;
+  (globalThis as Record<string, unknown>).document = previous.document;
+  (globalThis as Record<string, unknown>).window = previous.window;
 });
 
 function header(enableSorting = true) {
@@ -258,13 +258,13 @@ describe('the row actions are controls, not shapes that look like them', () => {
 
   it('reaches the confirm when pressed, with the row and the action', () => {
     // The part a check on the markup would miss entirely.
-    const zaprosy: { row: unknown; action: { key: string } }[] = [];
+    const requests: { row: unknown; action: { key: string } }[] = [];
     const row = { id: '1', status: 'pending' };
-    const gui = actions(row, (r) => zaprosy.push(r as { row: unknown; action: { key: string } }));
+    const gui = actions(row, (r) => requests.push(r as { row: unknown; action: { key: string } }));
     gui.children[1]?.fire('click', { stopPropagation() {} });
-    expect(zaprosy).toHaveLength(1);
-    expect(zaprosy[0]?.action.key).toBe('ban');
-    expect(zaprosy[0]?.row).toBe(row);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.action.key).toBe('ban');
+    expect(requests[0]?.row).toBe(row);
   });
 
   it('renders nothing at all for a row that is not there', () => {

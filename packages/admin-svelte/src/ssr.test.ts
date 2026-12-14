@@ -12,6 +12,8 @@ import {
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 
+import ChartPair from '../tests/chart-pair.svelte';
+
 import AdminGrid from './AdminGrid.svelte';
 import MetricChart from './MetricChart.svelte';
 import RowDetailDrawer from './RowDetailDrawer.svelte';
@@ -88,6 +90,24 @@ describe('<MetricChart> server render', () => {
     expect(body.match(/<line/g) ?? []).toHaveLength(1);
     expect(body).toContain('<title>contains</title>');
     expect(body).toContain('Set A');
+  });
+
+  it('gives two charts in one tree distinct gradient ids', () => {
+    const spec = (title: string) =>
+      defineAdminChartSpec({
+        type: 'column',
+        title,
+        categoryKey: 'name',
+        valueKeys: ['accepted', 'blocked'],
+        colors: ['#059669', '#dc2626'],
+        height: 180,
+      });
+    const { body } = render(ChartPair, { props: { first: spec('One'), second: spec('Two'), rows: ROWS } });
+    const ids = [...body.matchAll(/<linearGradient id="([^"]+)"/g)].map((m) => m[1]);
+    // Two charts, two series each: four gradients, and no id may repeat —
+    // a repeated id paints the second chart with the first chart's gradients.
+    expect(ids.length).toBe(4);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('renders the empty state instead of an axis-less chart', () => {

@@ -1,8 +1,4 @@
 <script lang="ts">
-  // Идентификатор в разметке должен быть РАЗНЫМ, а не непредсказуемым;
-  // счётчик даёт это точно, а генератор псевдослучайных чисел в
-  // поставляемом коде читается как попытка получить тайну.
-  let nomerGrafika = 0;
   // SPDX-FileCopyrightText: 2026 Agonist Development AB
   // SPDX-License-Identifier: Apache-2.0
   //
@@ -47,8 +43,11 @@
   const isEmpty = $derived(isGraph ? (graph?.nodes.length ?? 0) === 0 : (plot?.categories.length ?? 0) === 0);
 
   let hover = $state<number | null>(null);
-  // Unique per instance so two charts on one board cannot share a gradient id.
-  const uid = `adm-chart-${(nomerGrafika += 1)}`;
+  // $props.id() is distinct for every instance and identical on server and
+  // client, so two charts on one board cannot share a gradient id and
+  // hydration keeps the ids the server rendered. (A per-instance counter
+  // would restart at zero for every chart — every chart would be number 1.)
+  const uid = $props.id();
   const color = (index: number) => chartColor(spec, index, accent);
 </script>
 
