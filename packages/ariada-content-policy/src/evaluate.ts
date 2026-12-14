@@ -15,6 +15,7 @@ import type {
   SemanticRequest,
   UnevaluatedRule,
 } from './types.js';
+import { SemanticUnevaluatedError } from './unevaluated-error.js';
 
 /**
  * Content-span fingerprint: a stable hash of (ruleId, normalized matched text).
@@ -203,6 +204,7 @@ interface BudgetAwareEvaluator extends SemanticEvaluator {
   }): Promise<{
     hits: SemanticHit[];
     unevaluatedContent: string;
+    unevaluatedReasons?: Array<{ reason: string; detail?: string }>;
   }>;
 }
 
@@ -268,6 +270,12 @@ export async function evaluateContentAsync(
  * reported only its hits would be indistinguishable from a clean one, which is
  * the failure this path exists to prevent.
  */
+function formatClassifierUnevaluated(reason: string, detail: string | undefined): string {
+  return detail === undefined
+    ? `classifier unevaluated (${reason})`
+    : `classifier unevaluated (${reason}): ${detail}`;
+}
+
 async function semanticHits(
   evaluator: SemanticEvaluator,
   req: SemanticRequest,
@@ -275,7 +283,21 @@ async function semanticHits(
   prompt: string,
   unevaluated: UnevaluatedRule[],
 ): Promise<SemanticHit[]> {
-  if (!hasBudgetAwareEvaluate(evaluator)) return evaluator.evaluate(req);
+  if (!hasBudgetAwareEvaluate(evaluator)) {
+    try {
+      return await evaluator.evaluate(req);
+    } catch (error) {
+      if (error instanceof SemanticUnevaluatedError) {
+        unevaluated.push({
+          ruleId,
+          prompt,
+          reason: formatClassifierUnevaluated(error.reason, error.detail),
+        });
+        return [];
+      }
+      throw error;
+    }
+  }
   const result = await evaluator.evaluateWithBudget(req);
   if (result.unevaluatedContent.length > 0) {
     unevaluated.push({
@@ -283,6 +305,19 @@ async function semanticHits(
       prompt,
       reason: `budget exhausted — ${result.unevaluatedContent.length} chars not evaluated`,
     });
+  }
+  if (result.unevaluatedReasons !== undefined) {
+    const seen = new Set<string>();
+    for (const entry of result.unevaluatedReasons) {
+      const key = `${entry.reason}|${entry.detail ?? ''}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unevaluated.push({
+        ruleId,
+        prompt,
+        reason: formatClassifierUnevaluated(entry.reason, entry.detail),
+      });
+    }
   }
   return result.hits;
 }

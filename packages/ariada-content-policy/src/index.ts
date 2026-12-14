@@ -16,6 +16,7 @@ export type {
   SemanticHit,
 } from './types.js';
 export { evaluateContent, evaluateContentAsync, promptProfile, contentFingerprint } from './evaluate.js';
+export { SemanticUnevaluatedError } from './unevaluated-error.js';
 export {
   createRecursiveEvaluator,
   createRulePackPrefilter,

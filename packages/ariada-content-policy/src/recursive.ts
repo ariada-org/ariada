@@ -18,6 +18,7 @@
 
 import { contentFingerprint } from './evaluate.js';
 import type { RulePack, SemanticEvaluator, SemanticHit, SemanticRequest } from './types.js';
+import { SemanticUnevaluatedError } from './unevaluated-error.js';
 
 // ---------------------------------------------------------------------------
 // Phase 2 — prefilter factory
@@ -154,6 +155,8 @@ export interface RlmMetrics {
   /** The length (in characters) of the content that was not evaluated due to
    *  leaf-call budget exhaustion. Zero when the whole document was covered. */
   unevaluatedRemainder: number;
+  /** Snippets the leaf could not judge (SemanticUnevaluatedError). */
+  unevaluatedSnippets?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -177,6 +180,8 @@ export interface RecursiveEvaluationResult {
   unevaluatedContent: string;
   /** Observability metrics for this evaluation run. */
   metrics: RlmMetrics;
+  /** Per-snippet classifier failures, present only when non-empty. */
+  unevaluatedReasons?: Array<{ reason: string; detail?: string }>;
 }
 
 // ---------------------------------------------------------------------------
@@ -264,6 +269,20 @@ function splitOversizedBlock(
   }
 }
 
+/**
+ * Whether pending lines plus this block would exceed maxLeafChars.
+ * Only consulted for blocks that individually fit, so an empty pending
+ * never overflows: the joined text would be the block alone.
+ */
+function pendingWouldOverflow(
+  pendingLines: readonly string[],
+  blockText: string,
+  maxLeafChars: number,
+): boolean {
+  if (pendingLines.length === 0) return false;
+  return `${pendingLines.join('\n')}\n${blockText}`.length > maxLeafChars;
+}
+
 /** Merge blocks into snippets that fit within maxLeafChars. */
 function mergeBlocksIntoSnippets(
   blocks: Block[],
@@ -290,11 +309,7 @@ function mergeBlocksIntoSnippets(
       continue;
     }
 
-    const combined = pendingLines.length === 0
-      ? blockText
-      : `${pendingLines.join('\n')}\n${blockText}`;
-
-    if (pendingLines.length > 0 && combined.length > maxLeafChars) {
+    if (pendingWouldOverflow(pendingLines, blockText, maxLeafChars)) {
       flush(pendingLines, pendingStart);
       pendingLines = block.lines.slice();
       pendingStart = block.startLine;
@@ -451,6 +466,145 @@ function remapHits(
  * Returns raw (un-deduped) hits and the first index whose content was not
  * evaluated, so the caller can compute `unevaluatedContent`.
  */
+type FaultRef = {
+  reasons: Array<{ reason: string; detail?: string }>;
+  snippets: number;
+};
+
+/**
+ * Invoke the leaf for one snippet. A SemanticUnevaluatedError is
+ * recorded in the fault ref and reported as null (snippet skipped,
+ * never counted clean); any other error propagates unchanged.
+ */
+async function invokeLeaf(
+  leaf: SemanticEvaluator,
+  snippetText: string,
+  rule: SemanticRequest['rule'],
+  faultRef: FaultRef,
+): Promise<SemanticHit[] | null> {
+  try {
+    return await leaf.evaluate({ content: snippetText, rule });
+  } catch (error) {
+    if (error instanceof SemanticUnevaluatedError) {
+      faultRef.reasons.push(
+        error.detail === undefined
+          ? { reason: error.reason }
+          : { reason: error.reason, detail: error.detail },
+      );
+      faultRef.snippets += 1;
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Shared state for one {@link runLevel} invocation, passed to the
+ * per-snippet helper so the recursive call and the leaf invocation see
+ * exactly the values runLevel received.
+ */
+interface RunLevelContext {
+  rule: SemanticRequest['rule'];
+  chunker: (c: string, max: number) => Array<{ text: string; lineOffset: number }>;
+  leaf: SemanticEvaluator;
+  effectivePrefilter: ((t: string) => boolean) | undefined;
+  maxLeafChars: number;
+  maxDepth: number;
+  depth: number;
+  budget: BudgetRef;
+  prefilterSkippedRef: { count: number };
+  unevaluatedSnippetRef: { start: number; snippets: Array<{ text: string; lineOffset: number }> };
+  faultRef: FaultRef;
+}
+
+/**
+ * Capture the snippet array for unevaluated-remainder calculation at the
+ * topmost level. Child levels do not overwrite the root's reference —
+ * the root is always the first to set it.
+ */
+function captureRootSnippets(
+  unevaluatedSnippetRef: { start: number; snippets: Array<{ text: string; lineOffset: number }> },
+  snippets: Array<{ text: string; lineOffset: number }>,
+): void {
+  if (unevaluatedSnippetRef.snippets.length === 0) {
+    for (const s of snippets) unevaluatedSnippetRef.snippets.push(s);
+  }
+}
+
+/**
+ * Handle one snippet at one level: prefilter skip, tree recursion,
+ * depth-cap flag, budget check, then the leaf call. Returns the hits
+ * for this snippet (empty when skipped, budget-exhausted, or the leaf
+ * could not judge it).
+ */
+async function evaluateSnippet(
+  ctx: RunLevelContext,
+  snippet: { text: string; lineOffset: number },
+  index: number,
+  globalLineBase: number,
+): Promise<SemanticHit[]> {
+  const {
+    rule,
+    chunker,
+    leaf,
+    effectivePrefilter,
+    maxLeafChars,
+    maxDepth,
+    depth,
+    budget,
+    prefilterSkippedRef,
+    unevaluatedSnippetRef,
+    faultRef,
+  } = ctx;
+
+  // Prefilter check — skip snippets with no candidate signal.
+  if (effectivePrefilter !== undefined && !effectivePrefilter(snippet.text)) {
+    prefilterSkippedRef.count++;
+    return [];
+  }
+
+  // P2 tree recursion: snippet is still oversized and depth allows it.
+  // maxDepth=1 (flat mode) never recurses because 0 + 1 < 1 is false.
+  if (snippet.text.length > maxLeafChars && depth + 1 < maxDepth) {
+    return runLevel(
+      snippet.text,
+      globalLineBase,
+      rule,
+      chunker,
+      leaf,
+      effectivePrefilter,
+      maxLeafChars,
+      maxDepth,
+      depth + 1,
+      budget,
+      prefilterSkippedRef,
+      { start: -1, snippets: [] },
+      faultRef,
+    );
+  }
+
+  // P2 depth limit: record that tree recursion was blocked by the depth cap.
+  // Only set for maxDepth > 1 (tree mode) — flat-mode (maxDepth=1) never
+  // intends to recurse so the flag must stay false there.
+  if (snippet.text.length > maxLeafChars && depth + 1 >= maxDepth && maxDepth > 1) {
+    budget.maxDepthReached = true;
+  }
+
+  // Budget check: if exhausted, record the unevaluated start and signal.
+  if (budget.callsRemaining <= 0) {
+    budget.anyBudgetExhausted = true;
+    if (unevaluatedSnippetRef.start === -1) unevaluatedSnippetRef.start = index;
+    return [];
+  }
+
+  budget.callsRemaining--;
+  const rawHits = await invokeLeaf(leaf, snippet.text, rule, faultRef);
+  if (rawHits === null) {
+    return [];
+  }
+  return remapHits(rawHits, globalLineBase);
+}
+
 async function runLevel(
   content: string,
   lineOffsetInDoc: number,
@@ -464,66 +618,32 @@ async function runLevel(
   budget: BudgetRef,
   prefilterSkippedRef: { count: number },
   unevaluatedSnippetRef: { start: number; snippets: Array<{ text: string; lineOffset: number }> },
+  faultRef: { reasons: Array<{ reason: string; detail?: string }>; snippets: number },
 ): Promise<SemanticHit[]> {
   const snippets = chunker(content, maxLeafChars);
 
-  // Capture the snippet array for unevaluated-remainder calculation at the
-  // topmost level.  Child levels do not overwrite the root's reference —
-  // the root is always the first to set it.
-  if (unevaluatedSnippetRef.snippets.length === 0) {
-    for (const s of snippets) unevaluatedSnippetRef.snippets.push(s);
-  }
+  captureRootSnippets(unevaluatedSnippetRef, snippets);
+
+  const ctx: RunLevelContext = {
+    rule,
+    chunker,
+    leaf,
+    effectivePrefilter,
+    maxLeafChars,
+    maxDepth,
+    depth,
+    budget,
+    prefilterSkippedRef,
+    unevaluatedSnippetRef,
+    faultRef,
+  };
 
   const allHits: SemanticHit[] = [];
 
   for (let i = 0; i < snippets.length; i++) {
     const snippet = snippets[i]!;
     const globalLineBase = lineOffsetInDoc + snippet.lineOffset;
-
-    // Prefilter check — skip snippets with no candidate signal.
-    if (effectivePrefilter !== undefined && !effectivePrefilter(snippet.text)) {
-      prefilterSkippedRef.count++;
-      continue;
-    }
-
-    // P2 tree recursion: snippet is still oversized and depth allows it.
-    // maxDepth=1 (flat mode) never recurses because 0 + 1 < 1 is false.
-    if (snippet.text.length > maxLeafChars && depth + 1 < maxDepth) {
-      const childHits = await runLevel(
-        snippet.text,
-        globalLineBase,
-        rule,
-        chunker,
-        leaf,
-        effectivePrefilter,
-        maxLeafChars,
-        maxDepth,
-        depth + 1,
-        budget,
-        prefilterSkippedRef,
-        { start: -1, snippets: [] },
-      );
-      allHits.push(...childHits);
-      continue;
-    }
-
-    // P2 depth limit: record that tree recursion was blocked by the depth cap.
-    // Only set for maxDepth > 1 (tree mode) — flat-mode (maxDepth=1) never
-    // intends to recurse so the flag must stay false there.
-    if (snippet.text.length > maxLeafChars && depth + 1 >= maxDepth && maxDepth > 1) {
-      budget.maxDepthReached = true;
-    }
-
-    // Budget check: if exhausted, record the unevaluated start and signal.
-    if (budget.callsRemaining <= 0) {
-      budget.anyBudgetExhausted = true;
-      if (unevaluatedSnippetRef.start === -1) unevaluatedSnippetRef.start = i;
-      continue;
-    }
-
-    const rawHits = await leaf.evaluate({ content: snippet.text, rule });
-    budget.callsRemaining--;
-    allHits.push(...remapHits(rawHits, globalLineBase));
+    allHits.push(...(await evaluateSnippet(ctx, snippet, i, globalLineBase)));
   }
 
   return allHits;
@@ -580,6 +700,10 @@ export function createRecursiveEvaluator(opts: RecursiveEvaluatorOptions): Recur
       anyBudgetExhausted: false,
     };
     const prefilterSkippedRef = { count: 0 };
+    const faultRef: { reasons: Array<{ reason: string; detail?: string }>; snippets: number } = {
+      reasons: [],
+      snippets: 0,
+    };
     const unevaluatedSnippetRef: { start: number; snippets: Array<{ text: string; lineOffset: number }> } = {
       start: -1,
       snippets: [],
@@ -598,6 +722,7 @@ export function createRecursiveEvaluator(opts: RecursiveEvaluatorOptions): Recur
       budget,
       prefilterSkippedRef,
       unevaluatedSnippetRef,
+      faultRef,
     );
 
     const deduped = dedupeHits(req.rule.id, rawHits);
@@ -647,9 +772,15 @@ export function createRecursiveEvaluator(opts: RecursiveEvaluatorOptions): Recur
       maxDepthReached: budget.maxDepthReached,
       findings: deduped.length,
       unevaluatedRemainder: unevaluatedContent.length,
+      unevaluatedSnippets: faultRef.snippets,
     };
 
-    return { hits: deduped, unevaluatedContent, metrics };
+    return {
+      hits: deduped,
+      unevaluatedContent,
+      metrics,
+      ...(faultRef.reasons.length === 0 ? {} : { unevaluatedReasons: faultRef.reasons }),
+    };
   }
 
   const evaluator: RecursiveEvaluator = {
