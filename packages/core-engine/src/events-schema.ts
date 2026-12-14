@@ -33,6 +33,8 @@ export const scanEventSchema = z.discriminatedUnion('kind', [
     selector: z.string(),
     bbox: bboxSchema,
     status: z.enum(['scanning', 'passed', 'violated']),
+    elementKind: z.enum(['image', 'link']).optional(),
+    text: z.string().optional(),
     violations: z
       .array(
         z.object({

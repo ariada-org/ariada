@@ -1,3 +1,5 @@
+import type { UnevaluatedReason } from '@ariada-org/semantic-triage';
+
 import type { ConsentCapture, OriginArtifacts } from './domain-contract.js';
 // SPDX-FileCopyrightText: 2025-2026 Agonist Development AB
 // SPDX-License-Identifier: EUPL-1.2
@@ -169,6 +171,12 @@ export interface Finding {
   regulatoryMapping?: RegulatoryRef[];
   fingerprint?: string;
   confidence?: number;
+  /**
+   * Calibrated triage score (0 = cosmetic, higher = fix first), set
+   * by applyTriagePass when a provider scored this finding. Absent
+   * when no triage pass ran or the provider could not judge it.
+   */
+  triageScore?: number;
   /** Opening markup of the offending element, trimmed (at most 300 characters). */
   snippet?: string;
   /** Link to the rule's public documentation, where the library provides one. */
@@ -298,6 +306,31 @@ export interface UnifiedReport {
   findings: Record<string, Finding[]>;
   conflicts: ConflictFinding[];
   stats: ScanStats;
+  /** Present only when a triage pass ran (see triage-pass.ts). */
+  triage?: TriageReportSection;
+}
+
+/** One element the triage pass could not judge, with the reason why. */
+export interface TriageUnevaluatedEntry {
+  selector: string;
+  ruleId: string;
+  reason: UnevaluatedReason;
+  detail?: string;
+}
+
+/**
+ * Transparency section for a triage pass: which provider judged,
+ * which host received data, how many bytes were sent, how many
+ * elements were evaluated, and which were left unevaluated.
+ */
+export interface TriageReportSection {
+  provider: string;
+  host: string;
+  bytesSent: number;
+  evaluated: number;
+  /** Findings the provider scored (subset of evaluated candidates phase). */
+  scored: number;
+  unevaluated: TriageUnevaluatedEntry[];
 }
 
 /**

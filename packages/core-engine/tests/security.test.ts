@@ -13,10 +13,11 @@
 //     feature so the privacy<->security seed pair in the cross-domain detector
 //     can fire.
 
-import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
 
 import type {
   ExtractedFeatures,

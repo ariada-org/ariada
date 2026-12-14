@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Agonist Development AB
 // SPDX-License-Identifier: EUPL-1.2
-import type { AXNode, BackendNodeId, Finding, RegulatoryRef } from './types.js';
+import type { AXNode, BackendNodeId, Finding, RegulatoryRef, TriageReportSection } from './types.js';
 
 /**
  * One cookie observed during capture.
@@ -37,15 +37,7 @@ export interface OriginArtifacts {
   greenHosting?: boolean;
 }
 
-/**
- * What the capture found out about the page's cookie-consent UI, and what the
- * page did once consent was given.
- *
- * `networkResources` and `cookies` on the snapshot are always the PRE-consent
- * state — what a visitor who has not agreed to anything receives. The post-consent
- * numbers live here, for information only; no privacy or sustainability rule
- * should be driven by them.
- */
+/** What a consent gesture found and did during capture, when one was attempted. */
 export interface ConsentCapture {
   /** A consent accept control was visible on the page. */
   uiFound: boolean;
@@ -88,17 +80,14 @@ export interface PropertySnapshot {
    *  guessing from the rendered page, which is how a short static page came to
    *  be reported as built by script. */
   initialHtml?: string;
-  /** The rendered HTML before any consent gesture, when the capture clicked a
-   *  consent control (so `html` no longer holds the banner). Privacy rules that
-   *  look for a banner read this in preference to `html`. */
+  /** The rendered HTML before any consent gesture; absent when none was attempted. */
   preConsentHtml?: string;
   /** Consent-UI findings of the capture; see {@link ConsentCapture}. */
   consent?: ConsentCapture;
   /** Request/response headers as captured, lower-cased keys. */
   headers: Record<string, string>;
-  /** Cookies observed during capture — before any consent gesture. */
+  /** Cookies observed during capture. */
   cookies: readonly SnapshotCookie[];
-  /** Network log of the capture — before any consent gesture. */
   networkResources: ReadonlyArray<{
     url: string;
     status?: number;
@@ -346,4 +335,6 @@ export interface MultiDomainReport {
   readonly crossSite: CrossSiteAxis;
   /** Cross-site findings produced by domains' aggregate hooks, when any fired. */
   readonly aggregateFindings?: readonly Finding[];
+  /** Per-site triage sections, present only when a triage pass ran. */
+  readonly triage?: Readonly<Record<string, TriageReportSection>>;
 }

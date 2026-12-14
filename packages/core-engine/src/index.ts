@@ -128,6 +128,19 @@ export {
 } from './element-iter.js';
 export { runOrchestration, type RunOrchestrationOpts } from './orchestrator.js';
 export {
+  ALT_TEXT_MEANING_RULE_ID,
+  LINK_TEXT_MEANING_RULE_ID,
+  TRIAGE_DESCRIBES_THRESHOLD,
+  TRIAGE_SCORE_LEVELS,
+  TRIAGE_RULE_IDS,
+  applyTriagePass,
+  collectTriageCandidates,
+  triageCriteriaFor,
+  triageInstructionsFor,
+  type TriageCandidate,
+  type TriagePassOptions,
+} from './triage-pass.js';
+export {
   createConsoleLogger,
   createNullLogger,
   type Logger,
@@ -151,6 +164,8 @@ export type {
   Scanner,
   ScanStats,
   Severity,
+  TriageReportSection,
+  TriageUnevaluatedEntry,
   UnifiedReport,
   UnifiedSnapshot,
 } from './types.js';

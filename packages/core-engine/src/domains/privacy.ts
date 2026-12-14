@@ -266,6 +266,119 @@ function isAcceptLikeControl(el: ElementHandle): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Rule engine helpers — one per rule, in the order `evaluate` emits them
+// ---------------------------------------------------------------------------
+
+/** Cookie set before consent, one finding per flagged cookie name. */
+function cookieBeforeConsentFindings(features: ExtractedFeatures): Finding[] {
+  const findings: Finding[] = [];
+  // Each cookie that appears in the cookie-scoped feature index is a
+  // candidate. We read them from byScope so we honour the join scope.
+  const cookieScope = features.byScope?.get('cookie');
+  if (cookieScope) {
+    for (const [cookieName, list] of cookieScope) {
+      if (isStrictlyNecessaryCookie(cookieName)) continue;
+      const hasFlag = list.some(
+        (f) => f.domainId === 'privacy' && f.featureKey === PRIVACY_COOKIE_BEFORE_CONSENT && f.value === true,
+      );
+      if (hasFlag) {
+        findings.push({
+          id: `${RULE_CBF_COOKIE}-${cookieName}`,
+          scanId: '',
+          domain: 'privacy',
+          ruleId: RULE_CBF_COOKIE,
+          severity: 'serious',
+          element: { selector: ':root' },
+          message: `Cookie "${cookieName}" was set before any consent interaction`,
+          regulatoryMapping: [
+            { framework: 'GDPR', code: 'Art. 7' },
+            { framework: 'GDPR', code: 'Recital 32' },
+          ],
+        });
+      }
+    }
+  }
+  return findings;
+}
+
+/** Third-party tracker request before consent, one finding per origin. */
+function trackerBeforeConsentFindings(features: ExtractedFeatures): Finding[] {
+  const findings: Finding[] = [];
+  // Trackers found via byScope request scope, or via the document-level flag.
+  const requestScope = features.byScope?.get('request');
+  if (requestScope) {
+    for (const [origin, list] of requestScope) {
+      const hasTracker = list.some(
+        (f) =>
+          f.domainId === 'privacy' && f.featureKey === PRIVACY_TRACKER_BEFORE_CONSENT && f.value === true,
+      );
+      if (hasTracker) {
+        findings.push({
+          id: `${RULE_CBF_REQUEST}-${origin}`,
+          scanId: '',
+          domain: 'privacy',
+          ruleId: RULE_CBF_REQUEST,
+          severity: 'serious',
+          element: { selector: ':root' },
+          message: `Third-party request to tracking origin "${origin}" fired before consent`,
+          regulatoryMapping: [
+            { framework: 'GDPR', code: 'Art. 7' },
+          ],
+        });
+      }
+    }
+  }
+  return findings;
+}
+
+/** Cookies present with no detectable consent banner. */
+function noBannerFindings(features: ExtractedFeatures): Finding[] {
+  const noBannerWithCookies = features.byDocument.get('document::privacy:no-banner-with-cookies');
+  if (noBannerWithCookies !== true) return [];
+  return [
+    {
+      id: RULE_NO_BANNER,
+      scanId: '',
+      domain: 'privacy',
+      ruleId: RULE_NO_BANNER,
+      severity: 'serious',
+      element: { selector: ':root' },
+      message: 'Non-essential cookies are set without a detectable consent banner',
+      regulatoryMapping: [
+        { framework: 'GDPR', code: 'Art. 7' },
+      ],
+    },
+  ];
+}
+
+/** Pre-ticked accept inputs, one finding per element. */
+function pretickedFindings(features: ExtractedFeatures): Finding[] {
+  const findings: Finding[] = [];
+  for (const [selector, data] of features.byElement) {
+    const privacyFeatures = data.domainFeatures['privacy'];
+    if (!privacyFeatures) continue;
+
+    // Dark pattern: pre-ticked accept input
+    if (privacyFeatures.get(PRIVACY_DP_PRETICKED) === true) {
+      findings.push({
+        id: `${RULE_DP_PRETICKED}-${selector}`,
+        scanId: '',
+        domain: 'privacy',
+        ruleId: RULE_DP_PRETICKED,
+        severity: 'critical',
+        element: { selector },
+        message: 'Consent banner has a pre-selected accept option',
+        regulatoryMapping: [
+          { framework: 'GDPR', code: 'Art. 4(11)' },
+          { framework: 'GDPR', code: 'Art. 7' },
+        ],
+      });
+    }
+  }
+  return findings;
+}
+
+// ---------------------------------------------------------------------------
 // Privacy domain module
 // ---------------------------------------------------------------------------
 
@@ -390,102 +503,12 @@ export const privacyDomain: DomainModule = {
   // -------------------------------------------------------------------------
 
   evaluate(features: ExtractedFeatures): Finding[] {
-    const findings: Finding[] = [];
-
-    // --- Rule: cookie set before consent (per cookie) ---
-    // Each cookie that appears in the cookie-scoped feature index is a
-    // candidate. We read them from byScope so we honour the join scope.
-    const cookieScope = features.byScope?.get('cookie');
-    if (cookieScope) {
-      for (const [cookieName, list] of cookieScope) {
-        const hasFlag = list.some(
-          (f) => f.domainId === 'privacy' && f.featureKey === PRIVACY_COOKIE_BEFORE_CONSENT && f.value === true,
-        );
-        if (hasFlag) {
-          findings.push({
-            id: `${RULE_CBF_COOKIE}-${cookieName}`,
-            scanId: '',
-            domain: 'privacy',
-            ruleId: RULE_CBF_COOKIE,
-            severity: 'serious',
-            element: { selector: ':root' },
-            message: `Cookie "${cookieName}" was set before any consent interaction`,
-            regulatoryMapping: [
-              { framework: 'GDPR', code: 'Art. 7' },
-              { framework: 'GDPR', code: 'Recital 32' },
-            ],
-          });
-        }
-      }
-    }
-
-    // --- Rule: third-party tracker before consent ---
-    // Trackers found via byScope request scope, or via the document-level flag.
-    const requestScope = features.byScope?.get('request');
-    if (requestScope) {
-      for (const [origin, list] of requestScope) {
-        const hasTracker = list.some(
-          (f) =>
-            f.domainId === 'privacy' && f.featureKey === PRIVACY_TRACKER_BEFORE_CONSENT && f.value === true,
-        );
-        if (hasTracker) {
-          findings.push({
-            id: `${RULE_CBF_REQUEST}-${origin}`,
-            scanId: '',
-            domain: 'privacy',
-            ruleId: RULE_CBF_REQUEST,
-            severity: 'serious',
-            element: { selector: ':root' },
-            message: `Third-party request to tracking origin "${origin}" fired before consent`,
-            regulatoryMapping: [
-              { framework: 'GDPR', code: 'Art. 7' },
-            ],
-          });
-        }
-      }
-    }
-
-    // --- Rule: no consent banner when cookies are present ---
-    const noBannerWithCookies = features.byDocument.get('document::privacy:no-banner-with-cookies');
-    if (noBannerWithCookies === true) {
-      findings.push({
-        id: RULE_NO_BANNER,
-        scanId: '',
-        domain: 'privacy',
-        ruleId: RULE_NO_BANNER,
-        severity: 'serious',
-        element: { selector: ':root' },
-        message: 'Non-essential cookies are set without a detectable consent banner',
-        regulatoryMapping: [
-          { framework: 'GDPR', code: 'Art. 7' },
-        ],
-      });
-    }
-
-    // --- Rules from element-level features ---
-    for (const [selector, data] of features.byElement) {
-      const privacyFeatures = data.domainFeatures['privacy'];
-      if (!privacyFeatures) continue;
-
-      // Dark pattern: pre-ticked accept input
-      if (privacyFeatures.get(PRIVACY_DP_PRETICKED) === true) {
-        findings.push({
-          id: `${RULE_DP_PRETICKED}-${selector}`,
-          scanId: '',
-          domain: 'privacy',
-          ruleId: RULE_DP_PRETICKED,
-          severity: 'critical',
-          element: { selector },
-          message: 'Consent banner has a pre-selected accept option',
-          regulatoryMapping: [
-            { framework: 'GDPR', code: 'Art. 4(11)' },
-            { framework: 'GDPR', code: 'Art. 7' },
-          ],
-        });
-      }
-    }
-
-    return findings;
+    return [
+      ...cookieBeforeConsentFindings(features),
+      ...trackerBeforeConsentFindings(features),
+      ...noBannerFindings(features),
+      ...pretickedFindings(features),
+    ];
   },
 
   regulatory: [

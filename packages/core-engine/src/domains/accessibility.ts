@@ -256,39 +256,71 @@ const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'i
 const TAG_RE = /<(\/?)([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
 const OWN_LANG_RE = /(?:^|\s)(?:xml:)?lang\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
 
+/** The `lang` declared by a tag's attrs, trimmed; '' when it declares none. */
+function ownLang(attrs: string): string {
+  const lang = OWN_LANG_RE.exec(attrs);
+  return ((lang?.[1] ?? lang?.[2] ?? lang?.[3]) ?? '').trim();
+}
+
+/** True when a tag opens a subtree that declares its own non-empty `lang`. */
+function isLangContainerStart(closing: boolean, name: string, attrs: string): boolean {
+  const own = ownLang(attrs);
+  return !closing && own !== '' && !VOID_TAGS.has(name) && !attrs.trimEnd().endsWith('/');
+}
+
+/** True when a tag belongs to the subtree currently being skipped. */
+function matchesSkipTag(name: string, skipTag: string): boolean {
+  return name === skipTag && !VOID_TAGS.has(name);
+}
+
+/** The parts of a TAG_RE match the lang-parts scan reads. */
+function tagMatchParts(match: RegExpMatchArray): { index: number; closing: boolean; name: string; attrs: string } {
+  return {
+    index: match.index ?? 0,
+    closing: match[1] === '/',
+    name: (match[2] ?? '').toLowerCase(),
+    attrs: match[3] ?? '',
+  };
+}
+
+/** Scan state for withoutLangParts: kept text so far and the subtree being skipped, if any. */
+interface WithoutLangPartsState {
+  out: string;
+  last: number;
+  skipTag: string | null;
+  depth: number;
+}
+
+/** Advance the scan by one tag match: begin skipping at a lang container, or track depth inside one. */
+function advanceWithoutLangParts(html: string, match: RegExpMatchArray, state: WithoutLangPartsState): void {
+  const { index: idx, closing, name, attrs } = tagMatchParts(match);
+  if (state.skipTag === null) {
+    if (isLangContainerStart(closing, name, attrs)) {
+      state.out += html.slice(state.last, idx);
+      state.skipTag = name;
+      state.depth = 1;
+      state.last = idx + match[0].length;
+    }
+  } else if (matchesSkipTag(name, state.skipTag)) {
+    state.depth += closing ? -1 : 1;
+    if (state.depth === 0) {
+      state.skipTag = null;
+      state.last = idx + match[0].length;
+    }
+  }
+}
+
 /**
  * Drop every element that declares its own non-empty `lang`, with all it contains
  * (WCAG 3.1.2 Language of Parts): a native language name or a quoted foreign
  * phrase is in another language on purpose, and says nothing about the page's.
  */
 function withoutLangParts(html: string): string {
-  let out = '';
-  let last = 0;
-  let skipTag: string | null = null;
-  let depth = 0;
+  const state: WithoutLangPartsState = { out: '', last: 0, skipTag: null, depth: 0 };
   for (const m of html.matchAll(TAG_RE)) {
-    const idx = m.index ?? 0;
-    const closing = m[1] === '/';
-    const name = (m[2] ?? '').toLowerCase();
-    const attrs = m[3] ?? '';
-    if (skipTag === null) {
-      const lang = OWN_LANG_RE.exec(attrs);
-      const own = ((lang?.[1] ?? lang?.[2] ?? lang?.[3]) ?? '').trim();
-      if (!closing && own !== '' && !VOID_TAGS.has(name) && !attrs.trimEnd().endsWith('/')) {
-        out += html.slice(last, idx);
-        skipTag = name;
-        depth = 1;
-        last = idx + m[0].length;
-      }
-    } else if (name === skipTag && !VOID_TAGS.has(name)) {
-      depth += closing ? -1 : 1;
-      if (depth === 0) {
-        skipTag = null;
-        last = idx + m[0].length;
-      }
-    }
+    advanceWithoutLangParts(html, m, state);
   }
-  return skipTag === null ? out + html.slice(last) : out;
+  return state.skipTag === null ? state.out + html.slice(state.last) : state.out;
 }
 
 const NORDIC_ONLY_WORDS = new Set(['och', 'att', 'det', 'som', 'för', 'är', 'inte', 'har', 'med', 'till', 'på', 'av', 'den', 'ett', 'om', 'kan', 'vi', 'du', 'ditt', 'din', 'dina', 'mitt', 'logga', 'välkommen', 'og', 'ikke', 'jeg', 'er', 'til', 'på', 'og', 'ja', 'että', 'ei', 'on', 'ja']);
@@ -873,54 +905,54 @@ function extractEbooks(html: string, acc: FeatureSink): void {
   }
 }
 
-function extractStatement(html: string, acc: FeatureSink): void {
-  // These rules apply to ALL pages — but only when the page has navigable structure.
-  // A page with no <nav>, <main>, or <header> is a fragment/component and should not fire.
-  const openingTags = findHtmlOpeningTags(html);
-  const links = findHtmlElements(html, ['a']);
-  const pageText = lowerText(html);
-  const hasNavigableStructure =
+function pageHasNavigableStructure(openingTags: readonly HtmlOpeningTagMatch[]): boolean {
+  return (
     openingTags.some(({ tagName }) => tagName === 'nav' || tagName === 'main' || tagName === 'header' || tagName === 'footer') ||
-    openingTags.some(({ attrs }) => ['navigation', 'main', 'banner', 'contentinfo'].includes(getHtmlAttribute(attrs, 'role')?.toLowerCase() ?? ''));
+    openingTags.some(({ attrs }) => ['navigation', 'main', 'banner', 'contentinfo'].includes(getHtmlAttribute(attrs, 'role')?.toLowerCase() ?? ''))
+  );
+}
 
-  if (hasNavigableStructure) {
-    // ariada/statement/page-link-from-footer — applies to ALL pages with navigation
-    // The link is recognised by its address or by its visible text, because many
-    // CMSs publish the statement under an opaque address such as /link/<id>.aspx.
-    const hasA11yLink = links.some(({ attrs, body }) => {
-      const href = getHtmlAttribute(attrs, 'href')?.toLowerCase() ?? '';
-      if (href.includes('accessibility') || href.includes('a11y') || href.includes('saavutettav') || (href.includes('tillg') && href.includes('nglighet'))) return true;
-      const text = lowerText(body);
-      return /tillg\S*nglighet\S*redog|redog\S*relse.*tillg|accessibility statement|tillgänglighet|tillganglighet|saavutettavuus|tilgjengelighet|tilgængelighed/.test(text);
-    });
-    if (!hasA11yLink) {
-      setDocFlag(acc, F.FOOTER_NO_A11Y_LINK);
-    }
-
-    // ariada/statement/skip-link-from-every-page — applies to ALL pages with navigation
-    // A skip link is an in-page anchor. Municipal CMSs word it 'Till innehållet',
-    // 'Gå till huvudinnehåll' or 'Hoppa till innehåll', so the check is the
-    // anchor plus the target words rather than one verb. Its position is not
-    // checked: a cookie dialog injected at the top of the body pushes the real
-    // skip link past any fixed count of links (danderyd.se).
-    const hasSkipLink = links.some(({ attrs, body }) => {
-      const href = getHtmlAttribute(attrs, 'href') ?? '';
-      if (!href.startsWith('#') || href === '#') return false;
-      const text = lowerText(body);
-      const cls = `${getHtmlAttribute(attrs, 'class') ?? ''} ${getHtmlAttribute(attrs, 'id') ?? ''}`.toLowerCase();
-      return (
-        includesAny(text, ['skip', 'hoppa', 'skippe', 'ohita', 'passer', 'hyppää', 'till innehåll', 'till huvudinnehåll', 'gå till', 'direkt till', 'main content', 'to content', 'innhold', 'indhold', 'sisältö']) ||
-        includesAny(cls, ['skip', 'skiplink', 'skip-link', 'hoppa'])
-      );
-    });
-    if (!hasSkipLink) {
-      setDocFlag(acc, F.NO_SKIP_LINK);
-    }
+function extractStatementNavigation(links: readonly HtmlElementMatch[], acc: FeatureSink): void {
+  // ariada/statement/page-link-from-footer — applies to ALL pages with navigation
+  // The link is recognised by its address or by its visible text, because many
+  // CMSs publish the statement under an opaque address such as /link/<id>.aspx.
+  const hasA11yLink = links.some(({ attrs, body }) => {
+    const href = getHtmlAttribute(attrs, 'href')?.toLowerCase() ?? '';
+    if (href.includes('accessibility') || href.includes('a11y') || href.includes('saavutettav') || (href.includes('tillg') && href.includes('nglighet'))) return true;
+    const text = lowerText(body);
+    return /tillg\S*nglighet\S*redog|redog\S*relse.*tillg|accessibility statement|tillgänglighet|tillganglighet|saavutettavuus|tilgjengelighet|tilgængelighed/.test(text);
+  });
+  if (!hasA11yLink) {
+    setDocFlag(acc, F.FOOTER_NO_A11Y_LINK);
   }
 
-  // All remaining statement rules apply only on statement pages
-  if (!isStatementPage(html)) return;
+  // ariada/statement/skip-link-from-every-page — applies to ALL pages with navigation
+  // A skip link is an in-page anchor. Municipal CMSs word it 'Till innehållet',
+  // 'Gå till huvudinnehåll' or 'Hoppa till innehåll', so the check is the
+  // anchor plus the target words rather than one verb. Its position is not
+  // checked: a cookie dialog injected at the top of the body pushes the real
+  // skip link past any fixed count of links (danderyd.se).
+  const hasSkipLink = links.some(({ attrs, body }) => {
+    const href = getHtmlAttribute(attrs, 'href') ?? '';
+    if (!href.startsWith('#') || href === '#') return false;
+    const text = lowerText(body);
+    const cls = `${getHtmlAttribute(attrs, 'class') ?? ''} ${getHtmlAttribute(attrs, 'id') ?? ''}`.toLowerCase();
+    return (
+      includesAny(text, ['skip', 'hoppa', 'skippe', 'ohita', 'passer', 'hyppää', 'till innehåll', 'till huvudinnehåll', 'gå till', 'direkt till', 'main content', 'to content', 'innhold', 'indhold', 'sisältö']) ||
+      includesAny(cls, ['skip', 'skiplink', 'skip-link', 'hoppa'])
+    );
+  });
+  if (!hasSkipLink) {
+    setDocFlag(acc, F.NO_SKIP_LINK);
+  }
+}
 
+function extractStatementPageDetails(
+  html: string,
+  links: readonly HtmlElementMatch[],
+  pageText: string,
+  acc: FeatureSink,
+): void {
   // ariada/statement/conformance-level-declared
   const hasConformance =
     (pageText.includes('wcag 2.') && pageText.includes('level a')) ||
@@ -974,6 +1006,24 @@ function extractStatement(html: string, acc: FeatureSink): void {
   if (!includesAny(pageText, ['wcag 2.', 'en 301 549', 'web content accessibility guidelines'])) {
     setDocFlag(acc, F.STATEMENT_NO_STANDARD);
   }
+}
+
+function extractStatement(html: string, acc: FeatureSink): void {
+  // These rules apply to ALL pages — but only when the page has navigable structure.
+  // A page with no <nav>, <main>, or <header> is a fragment/component and should not fire.
+  const openingTags = findHtmlOpeningTags(html);
+  const links = findHtmlElements(html, ['a']);
+  const pageText = lowerText(html);
+  const hasNavigableStructure = pageHasNavigableStructure(openingTags);
+
+  if (hasNavigableStructure) {
+    extractStatementNavigation(links, acc);
+  }
+
+  // All remaining statement rules apply only on statement pages
+  if (!isStatementPage(html)) return;
+
+  extractStatementPageDetails(html, links, pageText, acc);
 }
 
 /**

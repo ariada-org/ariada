@@ -195,3 +195,57 @@ describe('runElementIteration', () => {
     expect(first?.bbox).toEqual({ x: 0, y: 0, w: 0, h: 0 });
   });
 });
+
+describe('element_scan triage fields', () => {
+  it('final events carry elementKind/text for images and named links only', async () => {
+    const received: ScanEvent[] = [];
+    const emitter = createEventEmitter();
+    emitter.on((event) => received.push(event));
+    const snap = {
+      scanId: 'scan-test',
+      url: 'http://test',
+      timestamp: 0,
+      axTree: [
+        {
+          nodeId: 'ax-1',
+          backendDOMNodeId: 2,
+          name: { type: 'string', value: 'About our team' },
+        },
+      ],
+      domOutline: [
+        { backendNodeId: 1, nodeName: 'IMG', selector: 'img.hero', attributes: { alt: 'Team photo' } },
+        { backendNodeId: 2, nodeName: 'A', selector: 'a.about', attributes: { href: '/about' } },
+        {
+          backendNodeId: 3,
+          nodeName: 'A',
+          selector: 'a.cta',
+          attributes: { href: '/buy', 'aria-label': 'Buy now' },
+        },
+        { backendNodeId: 4, nodeName: 'P', selector: 'p.intro' },
+      ],
+      perfMetrics: {},
+      networkResources: [],
+      timings: { navigationMs: 0, axTreeMs: 0, domMs: 0, totalMs: 0 },
+    } as unknown as UnifiedSnapshot;
+    const ctx: AnalyzerContext = { snapshot: snap, page: undefined, logger: createNullLogger() };
+    await runElementIteration({
+      scanId: 'scan-test',
+      emitter,
+      snapshot: snap,
+      analyzers: [],
+      ctx,
+      bboxResolver: stubResolver(),
+      minGapMs: 0,
+    });
+    const finals = received.filter(
+      (e): e is Extract<ScanEvent, { kind: 'element_scan' }> =>
+        e.kind === 'element_scan' && e.status !== 'scanning',
+    );
+    expect(finals.map((e) => [e.selector, e.elementKind, e.text])).toEqual([
+      ['img.hero', 'image', 'Team photo'],
+      ['a.about', 'link', 'About our team'],
+      ['a.cta', 'link', 'Buy now'],
+      ['p.intro', undefined, undefined],
+    ]);
+  });
+});

@@ -79,6 +79,7 @@ export async function runElementIteration(opts: IterOptions): Promise<number> {
         selector: el.selector,
         bbox,
         status: hasViolations ? 'violated' : 'passed',
+        ...triageFields(el, opts.snapshot),
         ...(hasViolations ? { violations } : {}),
       },
       gap,
@@ -86,6 +87,37 @@ export async function runElementIteration(opts: IterOptions): Promise<number> {
   }
 
   return violatedCount;
+}
+
+type OutlineElement = UnifiedSnapshot['domOutline'][number];
+
+/**
+ * Additive triage fields for the final element_scan event: images
+ * with alt text and named links carry kind + text so downstream
+ * consumers (diff triage) can judge meaningfulness without a
+ * second DOM pass. Absent for everything else.
+ */
+function triageFields(
+  element: OutlineElement,
+  snapshot: UnifiedSnapshot,
+): { elementKind?: 'image' | 'link'; text?: string } {
+  const attributes = element.attributes ?? {};
+  const nodeName = element.nodeName.toUpperCase();
+  if (nodeName === 'IMG') {
+    const alt = attributes['alt']?.trim();
+    return alt ? { elementKind: 'image', text: alt } : {};
+  }
+  if (nodeName === 'A' && attributes['href'] !== undefined) {
+    const labelledBy = attributes['aria-label']?.trim();
+    if (labelledBy) return { elementKind: 'link', text: labelledBy };
+    const fromTree = snapshot.axTree.find(
+      (node) => node.backendDOMNodeId === element.backendNodeId,
+    )?.name?.value;
+    return typeof fromTree === 'string' && fromTree.trim() !== ''
+      ? { elementKind: 'link', text: fromTree.trim() }
+      : {};
+  }
+  return {};
 }
 
 async function safeBoundingBox(

@@ -1920,6 +1920,9 @@ importers:
 
   packages/core-engine:
     dependencies:
+      '@ariada-org/semantic-triage':
+        specifier: workspace:*
+        version: link:../ariada-semantic-triage
       zod:
         specifier: '>=4.6.6 <5'
         version: 4.6.7

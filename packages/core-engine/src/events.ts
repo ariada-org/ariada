@@ -19,6 +19,10 @@ export type ScanEvent =
       selector: string;
       bbox: { x: number; y: number; w: number; h: number };
       status: 'scanning' | 'passed' | 'violated';
+      /** Additive optional: element kind for triage consumers. */
+      elementKind?: 'image' | 'link';
+      /** Additive optional: alt text (image) or accessible name (link). */
+      text?: string;
       violations?: Array<{
         rule_id: string;
         severity: 'critical' | 'serious' | 'moderate' | 'minor';
