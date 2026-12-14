@@ -100,8 +100,13 @@ export interface Violation {
 export interface ReportMeta {
   /** Product / service name. */
   productName: string;
-  /** Product version (semver / build tag / commit). */
+  /** Product version (semver / build tag) of the CHECKED product. Never the
+   *  checking tool's own version — see {@link ReportMeta.toolVersion}. */
   productVersion?: string;
+  /** Version of the tool that produced this report (e.g. its VCS commit).
+   *  Distinct from {@link ReportMeta.productVersion}: confusing the two
+   *  stamps our repository hash onto the customer's product (bug B4). */
+  toolVersion?: string;
   /** Evaluator name (organisation or person). */
   evaluator: string;
   /** Evaluator contact email / URL. */

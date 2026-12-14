@@ -30,6 +30,8 @@ export interface StatementMessages {
   enforcementBody: string;
   standardsHeading: string;
   standardsBody: string;
+  draftNotice: string;
+  reviewNotice: string;
 }
 
 export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
@@ -56,6 +58,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Applicable standards',
     standardsBody:
       'WCAG 2.2 Level AA (W3C Recommendation) and EN 301 549 v3.2.1 Chapter 9 (Web content).',
+    draftNotice:
+      'Draft — this statement requires review by a person before publication.',
+    reviewNotice:
+      'This statement shall be reviewed regularly and updated where needed, for example when the content of the website changes.',
   },
   sv: {
     pageTitle: 'Tillgänglighetsredogörelse',
@@ -80,6 +86,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Tillämpliga standarder',
     standardsBody:
       'WCAG 2.2 nivå AA (W3C Recommendation) samt EN 301 549 v3.2.1 kapitel 9 (Webbinnehåll).',
+    draftNotice:
+      'Utkast — redogörelsen kräver granskning av en människa innan den publiceras.',
+    reviewNotice:
+      'Redogörelsen ska granskas regelbundet och uppdateras vid behov, till exempel när webbplatsens innehåll ändras.',
   },
   nb: {
     pageTitle: 'Tilgjengelighetserklæring',
@@ -104,6 +114,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Gjeldende standarder',
     standardsBody:
       'WCAG 2.2 nivå AA (W3C Recommendation) og EN 301 549 v3.2.1 kapittel 9 (Nettinnhold).',
+    draftNotice:
+      'Utkast — erklæringen krever gjennomgang av en person før publisering.',
+    reviewNotice:
+      'Erklæringen skal gjennomgås regelmessig og oppdateres ved behov, for eksempel når innholdet på nettstedet endres.',
   },
   da: {
     pageTitle: 'Tilgængelighedserklæring',
@@ -128,6 +142,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Gældende standarder',
     standardsBody:
       'WCAG 2.2 niveau AA (W3C Recommendation) og EN 301 549 v3.2.1 kapitel 9 (Webindhold).',
+    draftNotice:
+      'Udkast — erklæringen kræver gennemgang af en person før offentliggørelse.',
+    reviewNotice:
+      'Erklæringen skal gennemgås regelmæssigt og opdateres efter behov, for eksempel når webstedets indhold ændres.',
   },
   fi: {
     pageTitle: 'Saavutettavuusseloste',
@@ -152,6 +170,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Sovellettavat standardit',
     standardsBody:
       'WCAG 2.2 -taso AA (W3C-suositus) ja EN 301 549 v3.2.1 luku 9 (Verkkosisältö).',
+    draftNotice:
+      'Luonnos — seloste vaatii ihmisen tarkistuksen ennen julkaisua.',
+    reviewNotice:
+      'Seloste on tarkistettava säännöllisesti ja päivitettävä tarvittaessa, esimerkiksi kun verkkosivuston sisältö muuttuu.',
   },
   de: {
     pageTitle: 'Erklärung zur Barrierefreiheit',
@@ -176,6 +198,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Angewandte Standards',
     standardsBody:
       'WCAG 2.2 Stufe AA (W3C-Empfehlung) und EN 301 549 v3.2.1 Kapitel 9 (Webinhalte).',
+    draftNotice:
+      'Entwurf — diese Erklärung muss vor der Veröffentlichung von einer Person geprüft werden.',
+    reviewNotice:
+      'Diese Erklärung ist regelmäßig zu prüfen und bei Bedarf zu aktualisieren, zum Beispiel wenn sich der Inhalt der Website ändert.',
   },
   fr: {
     pageTitle: 'Déclaration d’accessibilité',
@@ -200,6 +226,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Normes applicables',
     standardsBody:
       'WCAG 2.2 niveau AA (recommandation du W3C) et EN 301 549 v3.2.1 chapitre 9 (contenus web).',
+    draftNotice:
+      'Brouillon — cette déclaration doit être vérifiée par une personne avant publication.',
+    reviewNotice:
+      'Cette déclaration doit être examinée régulièrement et mise à jour si nécessaire, par exemple lorsque le contenu du site web change.',
   },
   nl: {
     pageTitle: 'Toegankelijkheidsverklaring',
@@ -224,6 +254,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Toepasselijke standaarden',
     standardsBody:
       'WCAG 2.2 niveau AA (W3C-aanbeveling) en EN 301 549 v3.2.1 hoofdstuk 9 (webcontent).',
+    draftNotice:
+      'Concept — deze verklaring moet vóór publicatie door een persoon worden beoordeeld.',
+    reviewNotice:
+      'Deze verklaring moet regelmatig worden beoordeeld en zo nodig worden bijgewerkt, bijvoorbeeld wanneer de inhoud van de website verandert.',
   },
   es: {
     pageTitle: 'Declaración de accesibilidad',
@@ -248,6 +282,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Normas aplicables',
     standardsBody:
       'WCAG 2.2 nivel AA (recomendación del W3C) y EN 301 549 v3.2.1 capítulo 9 (contenido web).',
+    draftNotice:
+      'Borrador — esta declaración requiere la revisión de una persona antes de su publicación.',
+    reviewNotice:
+      'Esta declaración debe revisarse periódicamente y actualizarse cuando sea necesario, por ejemplo cuando cambie el contenido del sitio web.',
   },
   it: {
     pageTitle: 'Dichiarazione di accessibilità',
@@ -272,6 +310,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Norme applicabili',
     standardsBody:
       'WCAG 2.2 livello AA (raccomandazione W3C) e EN 301 549 v3.2.1 capitolo 9 (contenuti web).',
+    draftNotice:
+      'Bozza — questa dichiarazione richiede la revisione di una persona prima della pubblicazione.',
+    reviewNotice:
+      'Questa dichiarazione deve essere esaminata regolarmente e aggiornata quando necessario, ad esempio quando cambia il contenuto del sito web.',
   },
   pl: {
     pageTitle: 'Deklaracja dostępności',
@@ -296,6 +338,10 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Obowiązujące standardy',
     standardsBody:
       'WCAG 2.2 poziom AA (zalecenie W3C) oraz EN 301 549 v3.2.1 rozdział 9 (treści internetowe).',
+    draftNotice:
+      'Szkic — niniejsze oświadczenie wymaga sprawdzenia przez osobę przed publikacją.',
+    reviewNotice:
+      'Niniejsze oświadczenie należy regularnie przeglądać i w razie potrzeby aktualizować, na przykład gdy zmieni się zawartość witryny.',
   },
   pt: {
     pageTitle: 'Declaração de acessibilidade',
@@ -320,5 +366,9 @@ export const STATEMENT_MESSAGES: Record<Locale, StatementMessages> = {
     standardsHeading: 'Normas aplicáveis',
     standardsBody:
       'WCAG 2.2 nível AA (recomendação do W3C) e EN 301 549 v3.2.1 capítulo 9 (conteúdo web).',
+    draftNotice:
+      'Rascunho — esta declaração requer a revisão de uma pessoa antes da publicação.',
+    reviewNotice:
+      'Esta declaração deve ser revista regularmente e atualizada quando necessário, por exemplo quando o conteúdo do sítio web mudar.',
   },
 };

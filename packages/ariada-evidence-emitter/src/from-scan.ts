@@ -48,7 +48,12 @@ export interface ScanLikeReport {
  * scan beneath it listed the violations.
  */
 export function canonicalCriterion(code: string): string {
-  const bare = code.trim().replace(/^(SC|WCAG)\s+/i, '');
+  const trimmed = code.trim();
+  // Long form seen in the wild: 'WCAG 2.2 §1.4.3 Contrast (Minimum)'. The
+  // dotted triple inside it is the code; the words around it are not.
+  const dotted = /(?<!\d)([1-9]\.\d+\.\d+)(?!\d)/.exec(trimmed);
+  if (dotted?.[1]) return dotted[1];
+  const bare = trimmed.replace(/^(SC|WCAG|Criterion)\s+/i, '').replace(/^§\s*/, '');
   // A run of digits with no separators is the older notation: first digit is the
   // principle, second the guideline, the rest the criterion number.
   const runTogether = /^(\d)(\d)(\d+)$/.exec(bare);
@@ -62,7 +67,16 @@ export function criteriaOf(finding: ScanLikeFinding): string[] {
   const direct = finding.wcagMapping ?? [];
   const regulatory =
     finding.regulatoryMapping?.filter((r) => r.framework === 'WCAG').map((r) => r.code) ?? [];
-  return [...new Set([...direct, ...regulatory].map(canonicalCriterion))];
+  const codes = [...direct, ...regulatory].map(canonicalCriterion);
+  // The singular `criterion` field carries the same code in other notations
+  // ('143', 'WCAG 2.2 §1.4.3 Contrast (Minimum)'). It used to be ignored here,
+  // so a finding mapped only through it never reached the verdict at all.
+  // Accept it only when it reduces to a dotted criterion code.
+  if (finding.criterion) {
+    const singular = canonicalCriterion(finding.criterion);
+    if (/^[1-9]\.\d+\.\d+$/.test(singular)) codes.push(singular);
+  }
+  return [...new Set(codes)];
 }
 
 /**

@@ -46,6 +46,7 @@ export interface RenderableVpat {
   readonly meta: {
     readonly productName: string;
     readonly productVersion?: string;
+    readonly toolVersion?: string;
     readonly evaluator: string;
     readonly evaluationDate: string;
     readonly scope: string;
@@ -87,6 +88,7 @@ export function toRenderableVpat(report: VpatReport): RenderableVpat {
     meta: {
       productName: report.meta.productName,
       ...(report.meta.productVersion ? { productVersion: report.meta.productVersion } : {}),
+      ...(report.meta.toolVersion ? { toolVersion: report.meta.toolVersion } : {}),
       evaluator: report.meta.evaluator,
       evaluationDate: report.meta.evaluationDate,
       scope: report.meta.scope,

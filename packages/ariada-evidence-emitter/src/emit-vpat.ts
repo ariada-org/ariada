@@ -11,6 +11,7 @@
  * @see https://www.section508.gov (Section 508 baseline)
  */
 
+import { canonicalCriterion } from './from-scan.js';
 import type { Violation, ReportMeta, VpatReport, VpatCriterion, VpatConformanceLevel } from './types.js';
 import { WCAG_22_CRITERIA } from './wcag-22-catalog.js';
 
@@ -36,7 +37,11 @@ function bucketViolationsBySc(violations: Violation[]): Map<string, BucketEntry>
   const m = new Map<string, BucketEntry>();
   for (const v of violations) {
     const nodes = v.nodeCount ?? 1;
-    for (const sc of v.wcag) {
+    // Normalise here, at the bucket, so no caller can feed a raw code
+    // (`122`, `SC 1.1.1`) past the catalogue lookup again (bug B1). The
+    // scan-side mapper canonicalises too; both go through the one function.
+    for (const rawSc of v.wcag) {
+      const sc = canonicalCriterion(rawSc);
       const existing = m.get(sc);
       if (existing) {
         existing.count += 1;
@@ -79,8 +84,18 @@ function conformanceFromBucket(b: BucketEntry | undefined, evaluated: boolean): 
   return 'Partially Supports';
 }
 
-function remarksFromBucket(b: BucketEntry | undefined): string {
-  if (!b) return '';
+/** Honest wording for a criterion nothing was found against (bug B5): the
+ *  absence of findings is stated, and so is that automated testing covers
+ *  only a subset — silence must not read as a clean bill. */
+const NO_FINDINGS_REMARKS =
+  'No automated violations detected. Automated testing covers a subset of this criterion; manual verification required.';
+
+function remarksFromBucket(b: BucketEntry | undefined, evaluated: boolean): string {
+  if (!b) {
+    return evaluated
+      ? 'Checked automatically: no automated violations detected by the checks that exercised this criterion.'
+      : NO_FINDINGS_REMARKS;
+  }
   const verb = b.count === 1 ? 'violation' : 'violations';
   const nodes = b.totalNodes === 1 ? 'affected node' : 'affected nodes';
   return `${b.count} ${verb} detected (${b.totalNodes} ${nodes}); max impact: ${b.maxImpact}. Rule IDs: ${b.ids.join(', ')}.`;
@@ -105,14 +120,17 @@ export function emitVpat(
   evaluatedCriteria: ReadonlySet<string> = new Set(),
 ): VpatReport {
   const bucket = bucketViolationsBySc(violations);
+  // Callers may mark criteria exercised in any notation; normalise the set too.
+  const evaluated = new Set([...evaluatedCriteria].map(canonicalCriterion));
   const criteria: VpatCriterion[] = WCAG_22_CRITERIA.map((c) => {
     const b = bucket.get(c.sc);
+    const wasEvaluated = evaluated.has(c.sc);
     return {
       criterion: c.sc,
       name: c.name,
       level: c.level,
-      conformance: conformanceFromBucket(b, evaluatedCriteria.has(c.sc)),
-      remarks: remarksFromBucket(b),
+      conformance: conformanceFromBucket(b, wasEvaluated),
+      remarks: remarksFromBucket(b, wasEvaluated),
     };
   });
 

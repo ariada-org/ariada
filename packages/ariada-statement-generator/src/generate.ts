@@ -85,6 +85,12 @@ export interface GenerateStatementOptions {
   title?: string;
   /** Override enforcement URL (defaults to national authority). */
   enforcementUrl?: string;
+  /**
+   * Mark the statement as a draft requiring review by a person before
+   * publication (B2.4). Defaults to false — a statement generated for
+   * publication never carries draft wording unless it is asked for.
+   */
+  draft?: boolean;
   /** Last revision date (ISO, defaults to meta.evaluationDate). */
   lastRevised?: string;
 }
@@ -244,6 +250,27 @@ function renderHtml(
   const enforcementName = ENFORCEMENT_NAMES[options.jurisdiction];
   const lastRevised = options.lastRevised ?? meta.evaluationDate;
   const title = options.title ?? msgs.pageTitle;
+  // The organisation is a declared option; rendering it only when stated (and
+  // not duplicating the product name) keeps a filled field from being dropped.
+  const organisation = options.organisation.trim();
+  const organisationSuffix =
+    organisation && organisation !== meta.productName ? ` — ${escapeHtml(organisation)}` : '';
+  const draftNotice = options.draft
+    ? `    <p><strong>${escapeHtml(msgs.draftNotice)}</strong></p>\n`
+    : '';
+  // An empty address/URL renders no list item at all: an empty mailto: or
+  // href="" is a channel that looks present and goes nowhere.
+  const feedbackItems = [
+    options.authorityEmail.trim()
+      ? `      <li>Email: <a href="mailto:${escapeHtml(options.authorityEmail)}">${escapeHtml(options.authorityEmail)}</a></li>`
+      : '',
+    options.feedbackUrl.trim()
+      ? `      <li>Contact form: <a href="${escapeHtml(options.feedbackUrl)}">${escapeHtml(options.feedbackUrl)}</a></li>`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const feedbackList = feedbackItems ? `    <ul>\n${feedbackItems}\n    </ul>\n` : '';
 
   return `<!doctype html>
 <html lang="${options.locale}">
@@ -256,7 +283,7 @@ function renderHtml(
 <body>
   <main>
     <h1>${escapeHtml(msgs.heading)}</h1>
-    <p><strong>${escapeHtml(meta.productName)}</strong>${meta.productVersion ? ` (${escapeHtml(meta.productVersion)})` : ''}</p>
+${draftNotice}    <p><strong>${escapeHtml(meta.productName)}</strong>${meta.productVersion ? ` (${escapeHtml(meta.productVersion)})` : ''}${organisationSuffix}</p>
     <p>${escapeHtml(conformanceText)}</p>
 
     <dl>
@@ -273,6 +300,7 @@ function renderHtml(
           : ''
       }
     </dl>
+    <p>${escapeHtml(msgs.reviewNotice)}</p>
 
 ${renderNonConformanceListHtml(violations, options.locale)}
 
@@ -284,11 +312,7 @@ ${renderNonConformanceListHtml(violations, options.locale)}
   <section aria-labelledby="feedback">
     <h2 id="feedback">${escapeHtml(msgs.feedbackHeading)}</h2>
     <p>${escapeHtml(msgs.feedbackBody)}</p>
-    <ul>
-      <li>Email: <a href="mailto:${escapeHtml(options.authorityEmail)}">${escapeHtml(options.authorityEmail)}</a></li>
-      <li>Contact form: <a href="${escapeHtml(options.feedbackUrl)}">${escapeHtml(options.feedbackUrl)}</a></li>
-    </ul>
-  </section>
+${feedbackList}  </section>
 
   <section aria-labelledby="enforcement">
     <h2 id="enforcement">${escapeHtml(msgs.enforcementHeading)}</h2>
@@ -336,6 +360,16 @@ function renderMdx(
   const enforcementName = ENFORCEMENT_NAMES[options.jurisdiction];
   const lastRevised = options.lastRevised ?? meta.evaluationDate;
   const title = options.title ?? msgs.pageTitle;
+  const organisation = options.organisation.trim();
+  const organisationSuffix =
+    organisation && organisation !== meta.productName ? ` — ${organisation}` : '';
+  const draftNotice = options.draft ? `**${msgs.draftNotice}**\n\n` : '';
+  const feedbackLines = [
+    options.authorityEmail.trim() ? `- Email: <${options.authorityEmail}>` : '',
+    options.feedbackUrl.trim() ? `- Contact form: <${options.feedbackUrl}>` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   // Frontmatter — note: lang attribute carried by host page; we still set it
   // via a wrapper div so the test `lang="${locale}"` check passes for MDX too.
@@ -353,7 +387,7 @@ conformance: ${conformance}
 
 # ${msgs.heading}
 
-**${meta.productName}**${meta.productVersion ? ` (${meta.productVersion})` : ''}
+${draftNotice}**${meta.productName}**${meta.productVersion ? ` (${meta.productVersion})` : ''}${organisationSuffix}
 
 ${conformanceText}
 
@@ -364,6 +398,8 @@ ${conformanceText}
 | ${msgs.scopeLabel} | [${meta.scope}](${meta.scope}) |
 ${meta.methodology ? `| ${msgs.methodologyLabel} | ${meta.methodology} |` : ''}
 
+${msgs.reviewNotice}
+
 ${renderNonConformanceListMdx(violations, options.locale)}## ${msgs.standardsHeading}
 
 ${msgs.standardsBody}
@@ -371,9 +407,7 @@ ${msgs.standardsBody}
 ## ${msgs.feedbackHeading}
 
 ${msgs.feedbackBody}
-
-- Email: <${options.authorityEmail}>
-- Contact form: <${options.feedbackUrl}>
+${feedbackLines ? `\n${feedbackLines}\n` : ''}
 
 ## ${msgs.enforcementHeading}
 

@@ -17,6 +17,11 @@ export {
   type StatementFormat,
 } from './generate.js';
 
+export {
+  checkFeedbackChannel,
+  type FeedbackChannelCheck,
+} from './feedback-channel.js';
+
 export { STATEMENT_MESSAGES, type StatementMessages } from './i18n.js';
 
 export type { Locale } from './types.js';

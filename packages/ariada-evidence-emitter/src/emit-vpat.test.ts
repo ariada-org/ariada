@@ -62,6 +62,25 @@ describe('emitVpat', () => {
     expect(sc?.remarks).toContain('5');
   });
 
+  it('normalises raw criterion codes (122, SC-prefixed) before bucketing (B1)', () => {
+    const violations: Violation[] = [
+      {
+        id: 'video-caption',
+        description: 'd',
+        help: 'h',
+        impact: 'critical',
+        wcag: ['122', 'SC 1.1.1'],
+      },
+    ];
+    const report = emitVpat(violations, baseMeta);
+    expect(report.criteria.find((c) => c.criterion === '1.2.2')?.conformance).toBe(
+      'Does Not Support',
+    );
+    expect(report.criteria.find((c) => c.criterion === '1.1.1')?.conformance).toBe(
+      'Does Not Support',
+    );
+  });
+
   it('emits "Partially Supports" for moderate / minor violations', () => {
     const violations: Violation[] = [
       {

@@ -9,6 +9,7 @@
  * @see https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf
  */
 
+import { canonicalCriterion } from './from-scan.js';
 import type {
   Violation,
   ReportMeta,
@@ -38,9 +39,10 @@ function maxImpact(
  * (e.g. "11.1.4.3"). Returns null if mapping is not applicable.
  */
 function wcagToEn301549Clause(sc: string): string | null {
-  // Match x.y.z numeric form
-  if (!/^\d+\.\d+\.\d+$/.test(sc)) return null;
-  return `11.${sc}`;
+  // Normalise first (`122`, `SC 1.2.2` → `1.2.2`), then match x.y.z form.
+  const canonical = canonicalCriterion(sc);
+  if (!/^\d+\.\d+\.\d+$/.test(canonical)) return null;
+  return `11.${canonical}`;
 }
 
 function bucketViolationsByClause(violations: Violation[]): Map<string, BucketEntry> {
@@ -72,13 +74,29 @@ function bucketViolationsByClause(violations: Violation[]): Map<string, BucketEn
   return m;
 }
 
-function statusFromBucket(b: BucketEntry | undefined): En301549Status {
-  if (!b) return 'conformant';
+/**
+ * A clause with no recorded violation is *not evaluated*, not conformant —
+ * the EN mirror of the VPAT rule (bug B5). Silence is what a clause no rule
+ * covers produces, and what a page that failed to load produces; reading it
+ * as conformance put an unearned claim into a legal statement.
+ * "Conformant" is reserved for a clause a check actually exercised and
+ * passed, which the caller marks explicitly via `evaluatedCriteria`.
+ */
+function statusFromBucket(b: BucketEntry | undefined, evaluated = false): En301549Status {
+  if (!b) return evaluated ? 'conformant' : 'not-evaluated';
   if (b.maxImpact === 'critical' || b.maxImpact === 'serious') return 'non-conformant';
   return 'partially-conformant';
 }
 
-function buildClauseRow(sc: string, bucket: Map<string, BucketEntry>): En301549Row {
+/** Honest wording for a clause nothing was found against (bug B5). */
+const NO_FINDINGS_REMARKS =
+  'No automated violations detected. Automated testing covers a subset of this criterion; manual verification required.';
+
+function buildClauseRow(
+  sc: string,
+  bucket: Map<string, BucketEntry>,
+  evaluated: boolean,
+): En301549Row {
   const clause = `11.${sc}`;
   const b = bucket.get(clause);
   const wcag = WCAG_BY_SC.get(sc);
@@ -86,11 +104,13 @@ function buildClauseRow(sc: string, bucket: Map<string, BucketEntry>): En301549R
     clause,
     title: wcag?.name ?? '(no title)',
     wcag: [sc],
-    status: statusFromBucket(b),
+    status: statusFromBucket(b, evaluated),
     issueCount: b?.count ?? 0,
     remarks: b
       ? `Max impact ${b.maxImpact}; ${b.totalNodes} affected node(s) across ${b.count} rule(s).`
-      : '',
+      : evaluated
+        ? 'Checked automatically: no automated violations detected by the checks that exercised this criterion.'
+        : NO_FINDINGS_REMARKS,
   };
   return row;
 }
@@ -98,9 +118,22 @@ function buildClauseRow(sc: string, bucket: Map<string, BucketEntry>): En301549R
 /**
  * Emit an EN 301 549 v3.2.1 §11 Conformance Statement JSON.
  */
-export function emitEn301549(violations: Violation[], meta: ReportMeta): En301549Report {
+export function emitEn301549(
+  violations: Violation[],
+  meta: ReportMeta,
+  /**
+   * WCAG criteria (any notation) a check actually exercised and found
+   * nothing wrong with. Only these may be reported conformant; every other
+   * clause with no violation is not-evaluated. Omit it and the statement
+   * claims nothing it cannot show.
+   */
+  evaluatedCriteria: ReadonlySet<string> = new Set(),
+): En301549Report {
   const bucket = bucketViolationsByClause(violations);
-  const clauses: En301549Row[] = WCAG_22_CRITERIA.map((c) => buildClauseRow(c.sc, bucket));
+  const evaluated = new Set([...evaluatedCriteria].map(canonicalCriterion));
+  const clauses: En301549Row[] = WCAG_22_CRITERIA.map((c) =>
+    buildClauseRow(c.sc, bucket, evaluated.has(c.sc)),
+  );
 
   // Pick up extra clauses cited directly (e.g. 11.7 user preferences, 11.8.x authoring tool)
   // that don't have a WCAG-SC mirror.

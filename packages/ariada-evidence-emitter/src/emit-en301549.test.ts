@@ -22,11 +22,19 @@ describe('emitEn301549', () => {
     expect(r.schemaVersion).toBe('3.2.1');
   });
 
-  it('clauses default to "conformant" with zero violations', () => {
+  it('clauses default to "not-evaluated" with zero violations (silence is not conformance, B5)', () => {
     const r = emitEn301549([], baseMeta);
     const c1111 = r.clauses.find((c) => c.clause === '11.1.1.1');
-    expect(c1111?.status).toBe('conformant');
+    expect(c1111?.status).toBe('not-evaluated');
     expect(c1111?.issueCount).toBe(0);
+    expect(c1111?.remarks).toContain('manual verification required');
+    expect(r.summary.conformant).toBe(0);
+  });
+
+  it('marks a clause "conformant" only when the caller says it was checked', () => {
+    const r = emitEn301549([], baseMeta, new Set(['1.1.1']));
+    expect(r.clauses.find((c) => c.clause === '11.1.1.1')?.status).toBe('conformant');
+    expect(r.clauses.find((c) => c.clause === '11.1.3.1')?.status).toBe('not-evaluated');
   });
 
   it('marks clause non-conformant on direct en301549 mapping', () => {
@@ -219,13 +227,24 @@ describe('emitEn301549', () => {
     expect(r.clauses.find((c) => c.clause === '11.1.4.4')?.status).toBe('partially-conformant');
   });
 
-  it('handles empty violations list → all clauses conformant', () => {
+  it('handles empty violations list → all clauses not-evaluated, none conformant (B5)', () => {
     const r = emitEn301549([], baseMeta);
     expect(r.summary.nonConformant).toBe(0);
     expect(r.summary.partiallyConformant).toBe(0);
+    expect(r.summary.conformant).toBe(0);
     expect(r.summary.conformant + r.summary.notEvaluated + r.summary.notApplicable).toBe(
       r.summary.total,
     );
+  });
+
+  it('normalises raw criterion codes (122, SC-prefixed) before bucketing (B1)', () => {
+    const v: Violation[] = [
+      { id: 'video-caption', description: 'd', help: 'h', impact: 'critical', wcag: ['122'] },
+      { id: 'image-alt', description: 'd', help: 'h', impact: 'serious', wcag: ['SC 1.1.1'] },
+    ];
+    const r = emitEn301549(v, baseMeta);
+    expect(r.clauses.find((c) => c.clause === '11.1.2.2')?.status).toBe('non-conformant');
+    expect(r.clauses.find((c) => c.clause === '11.1.1.1')?.status).toBe('non-conformant');
   });
 
   it('preserves meta exactly in report', () => {
