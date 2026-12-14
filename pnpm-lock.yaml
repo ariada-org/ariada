@@ -1698,6 +1698,34 @@ importers:
         specifier: ^4.1.0
         version: 4.1.11(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@4.1.9)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.4.3(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1))
 
+  packages/ariada-triage-quantiser:
+    dependencies:
+      '@ariada-org/code-graph':
+        specifier: workspace:*
+        version: link:../ariada-code-graph
+      '@ariada-org/content-policy':
+        specifier: workspace:*
+        version: link:../ariada-content-policy
+      '@ariada-org/semantic-triage':
+        specifier: workspace:*
+        version: link:../ariada-semantic-triage
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.7
+      '@vitest/coverage-v8':
+        specifier: ^4.1.0
+        version: 4.1.9(vitest@4.1.11)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.0
+        version: 4.1.11(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@4.1.9)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.4.3(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1))
+
   packages/ariada-vite-plugin:
     dependencies:
       vite:
