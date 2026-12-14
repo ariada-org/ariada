@@ -95,11 +95,12 @@ async function listHtmlFiles(root: string): Promise<string[]> {
     if (entry.isDirectory()) files.push(...(await listHtmlFiles(fullPath)));
     if (entry.isFile() && entry.name.endsWith('.html')) files.push(fullPath);
   }
-  // Отсортировано явным сравнением, а не голым `sort`. Без сравнителя порядок
-  // идёт по кодовым единицам UTF-16: `B.html` встаёт перед `a.html`, и обход
-  // выдаёт порядок, зависящий от регистра имён. Разбор качества считает это
-  // ошибкой надёжности, и из-за неё эта перевозка дважды была отставлена.
-  return files.sort((odin, drugoy) => odin.localeCompare(drugoy, 'en'));
+  // Sorted with an explicit comparison, not a bare `sort`. Without a
+  // comparator the order follows UTF-16 code units: `B.html` lands before
+  // `a.html`, and the walk yields an order that depends on the case of the
+  // names. The quality analysis counts that a reliability error, and this
+  // transfer was set aside twice because of it.
+  return files.sort((left, right) => left.localeCompare(right, 'en'));
 }
 
 const defaultScanner: HtmlScanner = ({ filePath }) => ({ filePath, findings: [] });
