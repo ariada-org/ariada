@@ -7,11 +7,12 @@ import zlib from "node:zlib";
 
 import { createMockServer } from "../mock/server.mjs";
 
-// Два пути, названные один раз. Каждый писался подряд по пять-шесть раз, и
-// опечатка в любом из них разошлась бы молча: файл лёг бы рядом, а прочитали бы
-// прежний — то есть проверка отчёта прошла бы по несуществующей странице.
-const OTCHYOT_SKANA = "scan-evidence/result.html";
-const OTCHYOT_PROGONA = "test-report/result.html";
+// Two paths, named once. Each was written out five or six times in a row, and
+// a typo in any of them would have diverged silently: the file would land
+// alongside, and the previous one would be read — i.e. the report check would
+// pass over a page that does not exist.
+const SCAN_REPORT_PATH = "scan-evidence/result.html";
+const TEST_REPORT_PATH = "test-report/result.html";
 
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -54,26 +55,26 @@ async function main() {
     screenshotPath: "scan-evidence/screenshots/rapidapi-report.png"
   });
 
-  await writeFileEnsured(OTCHYOT_SKANA, reportHtml);
+  await writeFileEnsured(SCAN_REPORT_PATH, reportHtml);
 
   const screenshotPath = "scan-evidence/screenshots/rapidapi-report.png";
-  await captureReportScreenshot(OTCHYOT_SKANA, screenshotPath);
+  await captureReportScreenshot(SCAN_REPORT_PATH, screenshotPath);
   record("Screenshot generated", existsSync(resolve(root, screenshotPath)));
   record("Screenshot nonblank", assertPngNonblank(resolve(root, screenshotPath)));
 
-  const scanReport = await readText(OTCHYOT_SKANA);
+  const scanReport = await readText(SCAN_REPORT_PATH);
   record("Required report phrases", requiredPhrases.every((phrase) => scanReport.includes(phrase)));
-  record("Scan report links", validateLinks(scanReport, OTCHYOT_SKANA));
+  record("Scan report links", validateLinks(scanReport, SCAN_REPORT_PATH));
 
   const finalTestReport = renderTestReport({
     commandResults,
     mock,
     screenshotPath
   });
-  await writeFileEnsured(OTCHYOT_PROGONA, finalTestReport);
-  const testReport = await readText(OTCHYOT_PROGONA);
-  record("Test report links", validateLinks(testReport, OTCHYOT_PROGONA));
-  await writeFileEnsured(OTCHYOT_PROGONA, renderTestReport({
+  await writeFileEnsured(TEST_REPORT_PATH, finalTestReport);
+  const testReport = await readText(TEST_REPORT_PATH);
+  record("Test report links", validateLinks(testReport, TEST_REPORT_PATH));
+  await writeFileEnsured(TEST_REPORT_PATH, renderTestReport({
     commandResults,
     mock,
     screenshotPath
@@ -87,8 +88,8 @@ async function main() {
   }
 
   console.log("rapidapi-ariada validation passed");
-  console.log(`test-report: ${resolve(root, OTCHYOT_PROGONA)}`);
-  console.log(`scan-evidence: ${resolve(root, OTCHYOT_SKANA)}`);
+  console.log(`test-report: ${resolve(root, TEST_REPORT_PATH)}`);
+  console.log(`scan-evidence: ${resolve(root, SCAN_REPORT_PATH)}`);
   console.log(`screenshot: ${resolve(root, screenshotPath)}`);
 }
 
@@ -306,23 +307,24 @@ function assertPngNonblank(filePath) {
   return data.size > 2000;
 }
 
-/** Точка внутри прямоугольника, границы исключая — как было записано подряд. */
-function vnutri(x, y, x0, x1, y0, y1) {
+/** A point inside a rectangle, boundaries excluded — as it was written out repeatedly. */
+function insideRect(x, y, x0, x1, y0, y1) {
   return x > x0 && x < x1 && y > y0 && y < y1;
 }
 
 /**
- * Цвет точки макета: полосатый фон, поверх него две синие плашки и две зелёные.
+ * Colour of a layout point: a striped background, two blue plates over it
+ * and two green ones.
  *
- * Порядок наложения сохранён от прежней записи, где цвета клались один поверх
- * другого: зелёный шёл последним и потому перекрывал бы синий. Плашки по
- * вертикали не пересекаются, так что видимой разницы нет ни одной — но менять
- * смысл заодно с формой значило бы, что после правки надо проверять не одно, а
- * два.
+ * The layering order is preserved from the earlier recording, where colours
+ * were laid one over another: green came last and so would have covered
+ * blue. The plates do not intersect vertically, so there is no visible
+ * difference — but changing the meaning along with the shape would mean
+ * verifying two things after the edit instead of one.
  */
-function tsvetTochki(x, y) {
-  if (vnutri(x, y, 60, 840, 330, 390) || vnutri(x, y, 60, 520, 430, 475)) return [39, 174, 96];
-  if (vnutri(x, y, 60, 900, 120, 165) || vnutri(x, y, 60, 700, 235, 285)) return [11, 92, 173];
+function pointColor(x, y) {
+  if (insideRect(x, y, 60, 840, 330, 390) || insideRect(x, y, 60, 520, 430, 475)) return [39, 174, 96];
+  if (insideRect(x, y, 60, 900, 120, 165) || insideRect(x, y, 60, 700, 235, 285)) return [11, 92, 173];
   const band = Math.floor(y / 90);
   if (band === 0) return [18, 52, 59];
   return [245 - band * 18, 248 - (x % 31), 251 - (y % 37)];
@@ -336,10 +338,10 @@ async function writePng(filePath, width, height) {
     raw[row] = 0;
     for (let x = 0; x < width; x += 1) {
       const offset = row + 1 + x * 4;
-      const [krasnyy, zelyonyy, siniy] = tsvetTochki(x, y);
-      raw[offset] = krasnyy;
-      raw[offset + 1] = zelyonyy;
-      raw[offset + 2] = siniy;
+      const [red, green, blue] = pointColor(x, y);
+      raw[offset] = red;
+      raw[offset + 1] = green;
+      raw[offset + 2] = blue;
       raw[offset + 3] = 255;
     }
   }
