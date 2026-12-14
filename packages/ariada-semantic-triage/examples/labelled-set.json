@@ -1,0 +1,53 @@
+{
+  "description": "Shared labelled set for alt/link meaningfulness triage calibration. describes=true means the text adequately describes its target for a screen-reader user. Cases are also used as regression fixtures; add new cases here before measuring a new provider.",
+  "cases": [
+    {
+      "kind": "image",
+      "text": "Photograph of the team at the 2026 launch event, standing by the new scanner",
+      "fileName": "IMG_2031.jpg",
+      "describes": true
+    },
+    {
+      "kind": "image",
+      "text": "Red running shoe, side view, on white background",
+      "fileName": "shoe-red.jpg",
+      "describes": true
+    },
+    {
+      "kind": "image",
+      "text": "Bar chart showing sales growth from 2023 to 2026",
+      "fileName": "chart.png",
+      "describes": true
+    },
+    {
+      "kind": "image",
+      "text": "Dr. Amina Lindqvist, head of the accessibility unit",
+      "fileName": "port.jpg",
+      "describes": true
+    },
+    {
+      "kind": "image",
+      "text": "Map of Sweden with regions highlighted",
+      "fileName": "map-se.png",
+      "describes": true
+    },
+    {
+      "kind": "image",
+      "text": "Cat sleeping on a windowsill in sunlight",
+      "fileName": "cat.jpg",
+      "describes": true
+    },
+    { "kind": "image", "text": "IMG_2031.jpg", "fileName": "IMG_2031.jpg", "describes": false },
+    { "kind": "image", "text": "image", "fileName": "photo.png", "describes": false },
+    { "kind": "image", "text": "logo", "fileName": "logo.svg", "describes": false },
+    { "kind": "image", "text": "DSC0042", "fileName": "DSC0042.jpg", "describes": false },
+    { "kind": "image", "text": "picture", "fileName": "img-8891.jpg", "describes": false },
+    { "kind": "image", "text": "...", "fileName": "banner.jpg", "describes": false },
+    { "kind": "link", "text": "See pricing plans", "describes": true },
+    { "kind": "link", "text": "Download the 2026 annual report (PDF)", "describes": true },
+    { "kind": "link", "text": "Contact support by e-mail", "describes": true },
+    { "kind": "link", "text": "click here", "describes": false },
+    { "kind": "link", "text": "read more", "describes": false },
+    { "kind": "link", "text": ">>>", "describes": false }
+  ]
+}
