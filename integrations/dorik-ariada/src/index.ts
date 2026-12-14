@@ -147,10 +147,10 @@ export async function readAriadaResult(
     } catch (error) {
       if (error instanceof SyntaxError)
         throw new Error(`Invalid Ariada JSON: ${resolve(outputDirectory, filename)}`);
-      // Только отсутствие файла — повод попробовать следующее имя. Всё
-      // остальное шло сюда же и сворачивалось в «вывода нет»: годный отчёт с
-      // негодным порогом отвечал, что файла нет, и читателя отправляли искать
-      // то, что лежит перед ним.
+      // Only a missing file is a reason to try the next name. Everything
+      // else came here too and collapsed into "no output": a good report
+      // with an unusable threshold answered that the file was missing, and
+      // sent the reader looking for what lay in front of them.
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }

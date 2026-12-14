@@ -46,7 +46,7 @@ function assertExactKeys(
     const missing = expected.filter((key) => !Object.hasOwn(value, key));
     const unknown = Object.keys(value)
         .filter((key) => !expected.includes(key))
-        .sort((odin, drugoy) => odin.localeCompare(drugoy, 'en'));
+        .sort((left, right) => left.localeCompare(right, 'en'));
     if (missing.length > 0) {
         throw new AriadaValidationError(`${label} is missing required field(s): ${missing.join(", ")}`);
     }
@@ -212,7 +212,7 @@ export function parseSendOptions(value: unknown): ParsedSendOptions {
     const keys = Object.keys(record);
     const unknown = keys
         .filter((key) => !(OPTION_KEYS as readonly string[]).includes(key))
-        .sort((odin, drugoy) => odin.localeCompare(drugoy, 'en'));
+        .sort((left, right) => left.localeCompare(right, 'en'));
     if (unknown.length > 0) {
         throw new AriadaValidationError(`send options has unknown field(s): ${unknown.join(", ")}`);
     }

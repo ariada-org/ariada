@@ -16,7 +16,7 @@ export async function listHtmlFiles(root) {
     if (entry.isDirectory()) files.push(...await listHtmlFiles(fullPath));
     if (entry.isFile() && entry.name.endsWith('.html')) files.push(fullPath);
   }
-  return files.sort((odin, drugoy) => odin.localeCompare(drugoy, 'en'));
+  return files.sort((left, right) => left.localeCompare(right, 'en'));
 }
 
 export function buildScanCommand(options) {

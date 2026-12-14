@@ -35,7 +35,7 @@ async function listHtmlFiles(root: string): Promise<string[]> {
     if (entry.isDirectory()) files.push(...(await listHtmlFiles(fullPath)));
     if (entry.isFile() && entry.name.endsWith('.html')) files.push(fullPath);
   }
-  return files.sort((odin, drugoy) => odin.localeCompare(drugoy, 'en'));
+  return files.sort((left, right) => left.localeCompare(right, 'en'));
 }
 
 const defaultRunner: AriadaCliRunner = ({ filePath }) => ({ filePath, findings: 0 });

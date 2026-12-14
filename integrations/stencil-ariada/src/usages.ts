@@ -4,8 +4,10 @@
 // Recovered from `dist/usages.js` and `dist/usages.d.ts`. The source this was
 // built from was never committed; the compiled output is `tsc` with the types
 // stripped, so the shapes come back from the declaration file and the bodies
-// are the compiled ones. Checked with
-// the rebuild check.
+// are the compiled ones.
+//
+// It is no longer held by the comparison with that output; its guarantee is
+// behavioural — tests of what it does, not of how it reads.
 //
 // A COMPONENT NEEDS MARKUP BEFORE IT CAN BE SCANNED, AND THERE ARE THREE PLACES
 // TO GET IT — in falling order of how much the author meant it: markup written
@@ -41,7 +43,7 @@ export function collectComponentUsages(
   const docsByTag = new Map(docs.components.map((component) => [component.tag, component]));
   const tags = new Set([...buildTags, ...docs.components.map((component) => component.tag)]);
   const selected = [...tags]
-    .sort((odin, drugoy) => odin.localeCompare(drugoy, 'en'))
+    .sort((left, right) => left.localeCompare(right, 'en'))
     .filter((tag) => options.include.length === 0 || options.include.includes(tag))
     .filter((tag) => !options.exclude.includes(tag));
   return selected.map((tag) => {
