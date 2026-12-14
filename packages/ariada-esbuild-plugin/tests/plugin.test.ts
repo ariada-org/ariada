@@ -29,10 +29,11 @@ describe('@ariada-org/esbuild-plugin', () => {
   });
 
   it('orders the files it finds by comparison, not by code unit', async () => {
-    // Без сравнителя `sort` идёт по кодовым единицам UTF-16, и заглавная буква
-    // встаёт перед строчной: `B.html`, `a.html`. Порядок обхода тогда зависит
-    // от регистра имён, а разбор качества считает голый `sort` ошибкой
-    // надёжности — из-за неё эта перевозка дважды была отставлена.
+    // Without a comparator, `sort` follows UTF-16 code units, and an
+    // uppercase letter lands before a lowercase one: `B.html`, `a.html`.
+    // The walk order then depends on the case of the names, and the quality
+    // analysis counts a bare `sort` a reliability error — this transfer was
+    // set aside twice because of it.
     const root = await mkdtemp(join(tmpdir(), 'ariada-esbuild-order-'));
     try {
       await writeFile(join(root, 'B.html'), '<p>b</p>', 'utf8');
