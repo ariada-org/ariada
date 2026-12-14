@@ -11,13 +11,19 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./schema/channel-source-registry-v1.json": "./schema/channel-source-registry-v1.json",
+    "./schema/public-module-catalog-v1.json": "./schema/public-module-catalog-v1.json"
   },
   "files": [
     "dist",
+    "schema",
     "README.md",
     "LICENSE"
   ],
+  "dependencies": {
+    "@agonist/localization": "0.1.0"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "eslint src tests",

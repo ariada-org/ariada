@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: EUPL-1.2
 
 import { createHash } from 'node:crypto';
+
+import { PUBLIC_WIKI_LOCALES } from '../localization-contract.js';
+
+export { PUBLIC_WIKI_LOCALES };
 export const PUBLIC_MODULE_CATALOG_PROFILE = Object.freeze({
     id: 'public-module-catalog',
     version: 1,
@@ -12,11 +16,9 @@ export const PUBLIC_MODULE_CATALOG_PROFILE = Object.freeze({
  * behind it, so the address and the file are one contract and are named once.
  */
 export const PUBLIC_MODULE_CATALOG_SCHEMA_URL = 'https://ariada.org/schemas/public-module-catalog/v1.json';
-export const PUBLIC_WIKI_LOCALES = Object.freeze([
-    'en', 'sv', 'de', 'fr', 'es', 'it', 'pt-BR', 'nl', 'pl', 'ru',
-    'uk', 'tr', 'ar', 'he', 'hi', 'bn', 'zh-CN', 'zh-TW', 'ja', 'ko',
-    'id', 'vi', 'th', 'cs', 'ro', 'hu', 'fi', 'da', 'no', 'el',
-] as const);
+// PUBLIC_WIKI_LOCALES is re-exported from the localization contract above:
+// the list is owned by the installed @agonist/localization package, named
+// once there rather than restated here where it could drift from it.
 
 export type PublicModuleCatalogState = 'Planned' | 'In development' | 'Delivered' | 'Production';
 export type DistributionStatus = 'planned' | 'in-development/local' | 'delivered';
