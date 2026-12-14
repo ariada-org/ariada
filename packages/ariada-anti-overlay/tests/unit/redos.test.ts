@@ -28,54 +28,54 @@
 import { describe, it, expect } from 'vitest';
 
 import { detectOverlays } from '../../src/detect.js';
-import { otnoshenie, PREDEL } from '../support/otnoshenie.js';
+import { growthRatio, CEILING } from '../support/growth-ratio.js';
 
 /** How much slower a tenfold page is, measured on the detector itself. */
-function vo_skolko_raz(postroit: (n: number) => string, maloe: number, bolshoe: number) {
-  return otnoshenie({
-    postroit,
-    rabota: (html: string) => detectOverlays({ html }),
-    maloe,
-    bolshoe,
+function growthFactor(build: (n: number) => string, small: number, large: number) {
+  return growthRatio({
+    build,
+    work: (html: string) => detectOverlays({ html }),
+    small,
+    large,
   });
 }
 
 describe('redos resistance', () => {
   it('grows with adversarial nested-script input rather than with its square', async () => {
-    const postroit = (n: number) => `<script src="${'a'.repeat(n * 50)}">${'</script>'.repeat(n)}`;
+    const build = (n: number) => `<script src="${'a'.repeat(n * 50)}">${'</script>'.repeat(n)}`;
     // Ten times the input: linear work grows about tenfold, quadratic about a
     // hundredfold. The ceiling sits between them and stays there on a slow
     // machine.
-    expect(await vo_skolko_raz(postroit, 100, 1_000)).toBeLessThan(PREDEL);
+    expect(await growthFactor(build, 100, 1_000)).toBeLessThan(CEILING);
   });
 
   it('grows with long flat HTML rather than with its square', async () => {
-    const postroit = (n: number) => `<div>${'x '.repeat(n)}</div>`;
+    const build = (n: number) => `<div>${'x '.repeat(n)}</div>`;
     const { vendorsDetected } = await detectOverlays({
-      html: postroit(500_000),
+      html: build(500_000),
     });
     expect(vendorsDetected).toEqual([]);
-    expect(await vo_skolko_raz(postroit, 50_000, 500_000)).toBeLessThan(PREDEL);
+    expect(await growthFactor(build, 50_000, 500_000)).toBeLessThan(CEILING);
   });
 
   it('does not backtrack quadratically on repeated benign tokens', async () => {
-    const postroit = (n: number) => `<script>${'var x = "acsb";'.repeat(n)}</script>`;
-    expect(await vo_skolko_raz(postroit, 2_000, 20_000)).toBeLessThan(PREDEL);
+    const build = (n: number) => `<script>${'var x = "acsb";'.repeat(n)}</script>`;
+    expect(await growthFactor(build, 2_000, 20_000)).toBeLessThan(CEILING);
   });
 });
 
 describe('a page is processed in proportion to its size', () => {
   it('detects the vendor and scales with the page rather than with its square', async () => {
-    const postroit = (n: number) =>
+    const build = (n: number) =>
       `<html><head><script src="https://acsbapp.com/x.js"></script></head>` +
       `<body><p>${'lorem ipsum '.repeat(n)}</p></body></html>`;
 
-    const stranica = postroit(15_000);
-    expect(stranica.length).toBeLessThan(1_000_000);
+    const page = build(15_000);
+    expect(page.length).toBeLessThan(1_000_000);
 
-    const { vendorsDetected } = await detectOverlays({ html: stranica });
+    const { vendorsDetected } = await detectOverlays({ html: page });
     expect(vendorsDetected[0]?.vendor).toBe('accessibe');
 
-    expect(await vo_skolko_raz(postroit, 1_500, 15_000)).toBeLessThan(PREDEL);
+    expect(await growthFactor(build, 1_500, 15_000)).toBeLessThan(CEILING);
   });
 });

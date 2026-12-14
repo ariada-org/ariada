@@ -27,25 +27,25 @@
 // on every attempt, so nothing is weakened by repeating the question.
 
 /** Time one call, in milliseconds. */
-export type Izmeritel = (rabota: () => Promise<unknown>) => Promise<number>;
+export type Measurer = (work: () => Promise<unknown>) => Promise<number>;
 
-export interface Vopros<T> {
+export interface Workload<T> {
   /** Build the input at a given size. Called outside the timer. */
-  postroit: (n: number) => T;
+  build: (n: number) => T;
   /** The work being measured. */
-  rabota: (vhod: T) => Promise<unknown>;
+  work: (input: T) => Promise<unknown>;
   /** The smaller size. */
-  maloe: number;
+  small: number;
   /** The larger size, conventionally ten times the smaller. */
-  bolshoe: number;
+  large: number;
   /** Stop as soon as an attempt lands below this. */
-  porog?: number;
+  threshold?: number;
   /** How many independent attempts at most. */
-  popytok?: number;
+  maxAttempts?: number;
   /** Readings per side, of which the cheapest is kept. */
-  raz?: number;
+  runs?: number;
   /** Substituted by the tests that check this file itself. */
-  izmerit?: Izmeritel;
+  measure?: Measurer;
 }
 
 /**
@@ -68,54 +68,54 @@ export interface Vopros<T> {
  * Whoever moves this next: the readings above are what it is set against. Do not
  * derive it from ten and a hundred again — that is how it was set to forty.
  */
-export const PREDEL = 60;
+export const CEILING = 60;
 
 /**
  * A floor under the smaller measurement, so a very fast machine cannot divide
  * by something indistinguishable from zero.
  */
-const POL_MS = 0.05;
+const FLOOR_MS = 0.05;
 
 /** Time one call with the high-resolution clock, in milliseconds. */
-export const izmerit_chasami: Izmeritel = async (rabota) => {
+export const measureWithClock: Measurer = async (work) => {
   const start = process.hrtime.bigint();
-  await rabota();
+  await work();
   return Number(process.hrtime.bigint() - start) / 1_000_000;
 };
 
 /** The cheapest of several readings of the same work at one size. */
-async function deshevle_vsego<T>(
-  vopros: Vopros<T>,
-  razmer: number,
-  raz: number,
-  izmerit: Izmeritel,
+async function cheapestOf<T>(
+  workload: Workload<T>,
+  size: number,
+  runs: number,
+  measure: Measurer,
 ): Promise<number> {
-  let luchshee = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < raz; i += 1) {
-    const vhod = vopros.postroit(razmer);
-    luchshee = Math.min(luchshee, await izmerit(() => vopros.rabota(vhod)));
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < runs; i += 1) {
+    const input = workload.build(size);
+    best = Math.min(best, await measure(() => workload.work(input)));
   }
-  return luchshee;
+  return best;
 }
 
 /**
  * How much slower the larger input was than the smaller one, taken as the
  * cheapest ratio observed across attempts.
  */
-export async function otnoshenie<T>(vopros: Vopros<T>): Promise<number> {
-  const porog = vopros.porog ?? PREDEL;
-  const popytok = vopros.popytok ?? 3;
-  const raz = vopros.raz ?? 9;
-  const izmerit = vopros.izmerit ?? izmerit_chasami;
+export async function growthRatio<T>(workload: Workload<T>): Promise<number> {
+  const threshold = workload.threshold ?? CEILING;
+  const maxAttempts = workload.maxAttempts ?? 3;
+  const runs = workload.runs ?? 9;
+  const measure = workload.measure ?? measureWithClock;
 
-  await deshevle_vsego(vopros, vopros.maloe, 1, izmerit); // warm the path
+  await cheapestOf(workload, workload.small, 1, measure); // warm the path
 
-  let luchshee = Number.POSITIVE_INFINITY;
-  for (let popytka = 0; popytka < popytok; popytka += 1) {
-    const maloe = Math.max(await deshevle_vsego(vopros, vopros.maloe, raz, izmerit), POL_MS);
-    const bolshoe = await deshevle_vsego(vopros, vopros.bolshoe, raz, izmerit);
-    luchshee = Math.min(luchshee, bolshoe / maloe);
-    if (luchshee < porog) break;
+  let best = Number.POSITIVE_INFINITY;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const small = Math.max(await cheapestOf(workload, workload.small, runs, measure), FLOOR_MS);
+    const large = await cheapestOf(workload, workload.large, runs, measure);
+    best = Math.min(best, large / small);
+    if (best < threshold) break;
   }
-  return luchshee;
+  return best;
 }

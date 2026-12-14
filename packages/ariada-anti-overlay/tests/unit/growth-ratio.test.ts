@@ -29,10 +29,10 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { otnoshenie, PREDEL, type Izmeritel } from '../support/otnoshenie.js';
+import { growthRatio, CEILING, type Measurer } from '../support/growth-ratio.js';
 
 /** One reading just over the ceiling, whatever the ceiling is today. */
-const VYSHE_POTOLKA = PREDEL + 5;
+const ABOVE_CEILING = CEILING + 5;
 
 /**
  * A clock that reads from a script instead of from the machine.
@@ -41,32 +41,32 @@ const VYSHE_POTOLKA = PREDEL + 5;
  * silently keeps answering would let a test assert over readings it never
  * described.
  */
-function po_scenariyu(chteniya: number[]): { izmerit: Izmeritel; ostalos: () => number } {
+function scripted(readings: number[]): { measure: Measurer; remaining: () => number } {
   let i = 0;
-  const izmerit: Izmeritel = async (rabota) => {
-    await rabota();
-    const ms = chteniya[i];
+  const measure: Measurer = async (work) => {
+    await work();
+    const ms = readings[i];
     if (ms === undefined) throw new Error(`the script ran out after ${i} readings`);
     i += 1;
     return ms;
   };
-  return { izmerit, ostalos: () => chteniya.length - i };
+  return { measure, remaining: () => readings.length - i };
 }
 
 /** One reading per side, so the script reads as the attempts it describes. */
-const vopros = (chteniya: number[], popytok = 3) => {
-  const { izmerit, ostalos } = po_scenariyu(chteniya);
+const makeWorkload = (readings: number[], maxAttempts = 3) => {
+  const { measure, remaining } = scripted(readings);
   return {
-    zapros: {
-      postroit: (n: number) => n,
-      rabota: async () => undefined,
-      maloe: 1_500,
-      bolshoe: 15_000,
-      raz: 1,
-      popytok,
-      izmerit,
+    workload: {
+      build: (n: number) => n,
+      work: async () => undefined,
+      small: 1_500,
+      large: 15_000,
+      runs: 1,
+      maxAttempts,
+      measure,
     },
-    ostalos,
+    remaining,
   };
 };
 
@@ -76,35 +76,35 @@ describe('the ratio is the cheapest attempt, not the first', () => {
     //   warm-up 1 · attempt one 1 / over the ceiling · attempt two 1 / 10
     // A single attempt answers over the ceiling and refuses the commit. Two
     // answer 10.
-    const { zapros } = vopros([1, 1, VYSHE_POTOLKA, 1, 10]);
-    expect(await otnoshenie(zapros)).toBeCloseTo(10);
+    const { workload } = makeWorkload([1, 1, ABOVE_CEILING, 1, 10]);
+    expect(await growthRatio(workload)).toBeCloseTo(10);
   });
 
   it('stops as soon as an attempt answers below the ceiling', async () => {
     // An unloaded machine must pay exactly what it paid before the repeat was
     // added: warm-up plus one attempt, and nothing more.
-    const { zapros, ostalos } = vopros([1, 1, 10, 999, 999, 999, 999]);
-    expect(await otnoshenie(zapros)).toBeCloseTo(10);
-    expect(ostalos()).toBe(4);
+    const { workload, remaining } = makeWorkload([1, 1, 10, 999, 999, 999, 999]);
+    expect(await growthRatio(workload)).toBeCloseTo(10);
+    expect(remaining()).toBe(4);
   });
 
   it('still reports quadratic work, which is red on every attempt', async () => {
     // The guard keeps its teeth: a detector that backtracks returns about a
     // hundred however many times it is asked.
-    const { zapros } = vopros([1, 1, 110, 1, 98, 1, 104]);
-    expect(await otnoshenie(zapros)).toBeGreaterThan(PREDEL);
+    const { workload } = makeWorkload([1, 1, 110, 1, 98, 1, 104]);
+    expect(await growthRatio(workload)).toBeGreaterThan(CEILING);
   });
 
   it('does not divide by a measurement indistinguishable from zero', async () => {
     // A machine fast enough to read zero on the smaller side would otherwise
     // produce an infinite ratio and a failure that means nothing. The floor is
     // 0.05 ms, so 4 ms over it is 80.
-    const { zapros } = vopros([0, 0, 4, 0, 4, 0, 4]);
-    expect(await otnoshenie(zapros)).toBeCloseTo(80);
+    const { workload } = makeWorkload([0, 0, 4, 0, 4, 0, 4]);
+    expect(await growthRatio(workload)).toBeCloseTo(80);
   });
 
   it('runs out loudly when asked for more readings than it was given', async () => {
-    const { zapros } = vopros([1, 1], 3);
-    await expect(otnoshenie(zapros)).rejects.toThrow(/ran out/);
+    const { workload } = makeWorkload([1, 1], 3);
+    await expect(growthRatio(workload)).rejects.toThrow(/ran out/);
   });
 });
