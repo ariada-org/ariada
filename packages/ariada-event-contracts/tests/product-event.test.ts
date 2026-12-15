@@ -37,7 +37,7 @@ import {
 } from '../src/index.js';
 
 /** A minimal event that every refusal case starts from and then spoils. */
-function godnoe(): Record<string, unknown> {
+function valid(): Record<string, unknown> {
   return {
     id: 'e-1',
     type: 'scan.completed',
@@ -53,11 +53,11 @@ function godnoe(): Record<string, unknown> {
 
 describe('accepting what is well formed', () => {
   it('lets a complete event through', () => {
-    expect(() => assertProductEvent(godnoe())).not.toThrow();
+    expect(() => assertProductEvent(valid())).not.toThrow();
   });
 
   it('returns the same object it was given, rather than a copy', () => {
-    const v = godnoe();
+    const v = valid();
     expect(parseProductEvent(v)).toBe(v);
   });
 
@@ -137,7 +137,7 @@ describe('refusing what is malformed', () => {
   it.each(['id', 'source', 'tenantId', 'correlationId', 'subject'])(
     'refuses an empty %s',
     (key) => {
-      const v = godnoe();
+      const v = valid();
       v[key] = '';
       expect(() => assertProductEvent(v)).toThrow(new RegExp(key));
     },
@@ -146,28 +146,28 @@ describe('refusing what is malformed', () => {
   it.each(['id', 'source', 'tenantId', 'correlationId', 'subject'])(
     'refuses a %s that is not a string',
     (key) => {
-      const v = godnoe();
+      const v = valid();
       v[key] = 42;
       expect(() => assertProductEvent(v)).toThrow(new RegExp(key));
     },
   );
 
   it('refuses a causationId that is present and malformed, but not one that is absent', () => {
-    const bez = godnoe();
-    expect(() => assertProductEvent(bez)).not.toThrow();
-    const s = godnoe();
+    const absent = valid();
+    expect(() => assertProductEvent(absent)).not.toThrow();
+    const s = valid();
     s['causationId'] = '';
     expect(() => assertProductEvent(s)).toThrow(/causationId/);
   });
 
   it('refuses another version', () => {
-    const v = godnoe();
+    const v = valid();
     v['version'] = PRODUCT_EVENT_VERSION + 1;
     expect(() => assertProductEvent(v)).toThrow(/unsupported event version/);
   });
 
   it('refuses a type nobody declared', () => {
-    const v = godnoe();
+    const v = valid();
     v['type'] = 'scan.imagined';
     expect(() => assertProductEvent(v)).toThrow(/unsupported event type/);
   });
@@ -176,13 +176,13 @@ describe('refusing what is malformed', () => {
     ['a date that is not one', 'the day before yesterday'],
     ['a number where a date-time belongs', 1_757_000_000_000],
   ])('refuses %s as occurredAt', (_name, value) => {
-    const v = godnoe();
+    const v = valid();
     v['occurredAt'] = value;
     expect(() => assertProductEvent(v)).toThrow(/occurredAt/);
   });
 
   it('refuses data that is not an object', () => {
-    const v = godnoe();
+    const v = valid();
     v['data'] = 'succeeded';
     expect(() => assertProductEvent(v)).toThrow(/data must be an object/);
   });
@@ -190,41 +190,41 @@ describe('refusing what is malformed', () => {
 
 describe('the length boundary', () => {
   it('accepts an id of exactly the permitted length and refuses one character more', () => {
-    const na_grani = godnoe();
-    na_grani['id'] = 'x'.repeat(128);
-    expect(() => assertProductEvent(na_grani)).not.toThrow();
+    const atLimit = valid();
+    atLimit['id'] = 'x'.repeat(128);
+    expect(() => assertProductEvent(atLimit)).not.toThrow();
 
-    const za_granyu = godnoe();
-    za_granyu['id'] = 'x'.repeat(129);
-    expect(() => assertProductEvent(za_granyu)).toThrow(/id/);
+    const overLimit = valid();
+    overLimit['id'] = 'x'.repeat(129);
+    expect(() => assertProductEvent(overLimit)).toThrow(/id/);
   });
 
   it('gives the subject its own, longer limit', () => {
     // The limits differ on purpose; a single shared limit would have passed a
     // test written against either one of them.
-    const dlinnyy = godnoe();
-    dlinnyy['subject'] = 'x'.repeat(512);
-    expect(() => assertProductEvent(dlinnyy)).not.toThrow();
+    const long = valid();
+    long['subject'] = 'x'.repeat(512);
+    expect(() => assertProductEvent(long)).not.toThrow();
 
-    const slishkom = godnoe();
-    slishkom['subject'] = 'x'.repeat(513);
-    expect(() => assertProductEvent(slishkom)).toThrow(/subject/);
+    const tooLong = valid();
+    tooLong['subject'] = 'x'.repeat(513);
+    expect(() => assertProductEvent(tooLong)).toThrow(/subject/);
   });
 });
 
 describe('artifact references', () => {
-  function s_artefaktom(artifact: unknown): Record<string, unknown> {
-    const v = godnoe();
+  function withArtifact(artifact: unknown): Record<string, unknown> {
+    const v = valid();
     v['artifactRefs'] = [artifact];
     return v;
   }
 
   it('accepts a reference with only a location', () => {
-    expect(() => assertProductEvent(s_artefaktom({ uri: 'file:///r.html' }))).not.toThrow();
+    expect(() => assertProductEvent(withArtifact({ uri: 'file:///r.html' }))).not.toThrow();
   });
 
   it('refuses artifactRefs that is not an array', () => {
-    const v = godnoe();
+    const v = valid();
     v['artifactRefs'] = { uri: 'file:///r.html' };
     expect(() => assertProductEvent(v)).toThrow(/artifactRefs must be an array/);
   });
@@ -237,17 +237,17 @@ describe('artifact references', () => {
     ['a fractional size', { uri: 'u', sizeBytes: 1.5 }, /sizeBytes/],
     ['a negative size', { uri: 'u', sizeBytes: -1 }, /sizeBytes/],
   ])('refuses %s', (_name, artifact, message) => {
-    expect(() => assertProductEvent(s_artefaktom(artifact))).toThrow(message);
+    expect(() => assertProductEvent(withArtifact(artifact))).toThrow(message);
   });
 
   it('accepts a digest in either case, and a size of zero', () => {
-    const verkhniy = 'A'.repeat(64);
-    expect(() => assertProductEvent(s_artefaktom({ uri: 'u', sha256: verkhniy }))).not.toThrow();
-    expect(() => assertProductEvent(s_artefaktom({ uri: 'u', sizeBytes: 0 }))).not.toThrow();
+    const uppercase = 'A'.repeat(64);
+    expect(() => assertProductEvent(withArtifact({ uri: 'u', sha256: uppercase }))).not.toThrow();
+    expect(() => assertProductEvent(withArtifact({ uri: 'u', sizeBytes: 0 }))).not.toThrow();
   });
 
   it('checks every reference, not only the first', () => {
-    const v = godnoe();
+    const v = valid();
     v['artifactRefs'] = [{ uri: 'good' }, { uri: 'also good' }, { uri: '' }];
     expect(() => assertProductEvent(v)).toThrow(/uri/);
   });
@@ -255,7 +255,7 @@ describe('artifact references', () => {
 
 describe('what the type says and what the check does', () => {
   it('narrows to a product event after asserting', () => {
-    const v: unknown = godnoe();
+    const v: unknown = valid();
     assertProductEvent(v);
     const e: ProductEvent = v;
     expect(e.type).toBe('scan.completed');
