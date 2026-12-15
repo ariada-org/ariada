@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Agonist Development AB
 // SPDX-License-Identifier: Apache-2.0
 //
-// Live-focus controller — ported from stroyka's documentFocusController (React
-// hook → Svelte 5 runes). It coordinates the "live focus" that draws the eye to
+// Live-focus controller (Svelte 5 runes). It coordinates the "live focus"
+// that draws the eye to
 // each new finding's location in the subject WITHOUT fighting the user: after
 // the first manual scroll/click/edit it downgrades from `follow` to `soft`, and
 // it never steals an active text input. The reusable heart of the Live Room.

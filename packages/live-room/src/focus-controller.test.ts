@@ -29,10 +29,10 @@ import { describe, expect, it } from 'vitest';
 
 import { createFocusController, type AuditFocusEvent } from './focus-controller.svelte.ts';
 
-const YAKOR = { selector: 'main > h1' };
-const DRUGOY = { selector: 'footer a' };
+const ANCHOR = { selector: 'main > h1' };
+const OTHER_ANCHOR = { selector: 'footer a' };
 
-function sobytie(type: string, anchor?: Record<string, unknown>): AuditFocusEvent {
+function auditEvent(type: string, anchor?: Record<string, unknown>): AuditFocusEvent {
   return anchor === undefined ? { event_type: type } : { event_type: type, anchor };
 }
 
@@ -45,9 +45,9 @@ describe('following the audit', () => {
 
   it('scrolls to a finding the audit asked to show', () => {
     const c = createFocusController();
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
     expect(c.target).toEqual({
-      anchor: YAKOR,
+      anchor: ANCHOR,
       behavior: 'scroll_into_view',
       reason: 'new_finding',
     });
@@ -55,15 +55,15 @@ describe('following the audit', () => {
 
   it('pulses gently for a highlight rather than scrolling', () => {
     const c = createFocusController();
-    c.onAuditEvent(sobytie('highlight_added', YAKOR));
+    c.onAuditEvent(auditEvent('highlight_added', ANCHOR));
     expect(c.target).toMatchObject({ behavior: 'soft_pulse', reason: 'highlight' });
   });
 
   it('lets a later request replace an earlier one', () => {
     const c = createFocusController();
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
-    c.onAuditEvent(sobytie('focus_requested', DRUGOY));
-    expect(c.target?.anchor).toBe(DRUGOY);
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
+    c.onAuditEvent(auditEvent('focus_requested', OTHER_ANCHOR));
+    expect(c.target?.anchor).toBe(OTHER_ANCHOR);
   });
 });
 
@@ -74,14 +74,14 @@ describe('not taking the view away from the person using it', () => {
     const c = createFocusController();
     c.onManualInteraction();
     expect(c.mode).toBe('soft');
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
     expect(c.target).toBeNull();
   });
 
   it('stays stopped across many events, not just the next one', () => {
     const c = createFocusController();
     c.onManualInteraction();
-    for (let i = 0; i < 5; i += 1) c.onAuditEvent(sobytie('focus_requested', YAKOR));
+    for (let i = 0; i < 5; i += 1) c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
     expect(c.target).toBeNull();
   });
 
@@ -89,34 +89,34 @@ describe('not taking the view away from the person using it', () => {
     // The sharpest rule in the file. Scrolling while somebody types moves the
     // caret out of sight and can lose what they were writing; for a
     // screen-reader user it moves focus out from under them.
-    let pechatayut = true;
-    const c = createFocusController({ isTextInputActive: () => pechatayut });
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
+    let isTyping = true;
+    const c = createFocusController({ isTextInputActive: () => isTyping });
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
     expect(c.target).toBeNull();
 
-    pechatayut = false;
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
+    isTyping = false;
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
     expect(c.target).not.toBeNull();
   });
 
   it('asks about the input every time rather than once at the start', () => {
     // A controller that read the answer once would obey a stale one for the
     // whole session, which is the same defect in slower motion.
-    const otvety = [false, true, false];
+    const answers = [false, true, false];
     let i = 0;
-    const c = createFocusController({ isTextInputActive: () => otvety[i++] ?? false });
-    c.onAuditEvent(sobytie('focus_requested', YAKOR)); // not typing → moves
-    expect(c.target?.anchor).toBe(YAKOR);
+    const c = createFocusController({ isTextInputActive: () => answers[i++] ?? false });
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR)); // not typing → moves
+    expect(c.target?.anchor).toBe(ANCHOR);
     c.clearTarget();
-    c.onAuditEvent(sobytie('focus_requested', DRUGOY)); // typing → stays put
+    c.onAuditEvent(auditEvent('focus_requested', OTHER_ANCHOR)); // typing → stays put
     expect(c.target).toBeNull();
-    c.onAuditEvent(sobytie('focus_requested', DRUGOY)); // stopped → moves
-    expect(c.target?.anchor).toBe(DRUGOY);
+    c.onAuditEvent(auditEvent('focus_requested', OTHER_ANCHOR)); // stopped → moves
+    expect(c.target?.anchor).toBe(OTHER_ANCHOR);
   });
 
   it('works without being told anything about text inputs', () => {
     const c = createFocusController();
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
     expect(c.target).not.toBeNull();
   });
 });
@@ -126,25 +126,25 @@ describe('a highlight does not displace a request', () => {
     // A stream of highlights would otherwise walk over the finding the auditor
     // was sent to look at, before they had a chance to look at it.
     const c = createFocusController();
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
-    c.onAuditEvent(sobytie('highlight_added', DRUGOY));
-    expect(c.target?.anchor).toBe(YAKOR);
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
+    c.onAuditEvent(auditEvent('highlight_added', OTHER_ANCHOR));
+    expect(c.target?.anchor).toBe(ANCHOR);
   });
 
   it('takes a highlight once the previous target has been dealt with', () => {
     const c = createFocusController();
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
     c.clearTarget();
-    c.onAuditEvent(sobytie('highlight_added', DRUGOY));
-    expect(c.target?.anchor).toBe(DRUGOY);
+    c.onAuditEvent(auditEvent('highlight_added', OTHER_ANCHOR));
+    expect(c.target?.anchor).toBe(OTHER_ANCHOR);
   });
 });
 
 describe('events it does nothing with', () => {
   it.each([
-    ['a focus request with no anchor', sobytie('focus_requested')],
-    ['a highlight with no anchor', sobytie('highlight_added')],
-    ['an event type it does not know', sobytie('finding_added', YAKOR)],
+    ['a focus request with no anchor', auditEvent('focus_requested')],
+    ['a highlight with no anchor', auditEvent('highlight_added')],
+    ['an event type it does not know', auditEvent('finding_added', ANCHOR)],
   ])('ignores %s', (_name, event) => {
     const c = createFocusController();
     c.onAuditEvent(event);
@@ -158,7 +158,7 @@ describe('the controls the room offers', () => {
     c.onManualInteraction();
     c.resumeFollow();
     expect(c.mode).toBe('follow');
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
     expect(c.target).not.toBeNull();
   });
 
@@ -166,13 +166,13 @@ describe('the controls the room offers', () => {
     const c = createFocusController();
     c.pauseFollow();
     expect(c.mode).toBe('soft');
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
     expect(c.target).toBeNull();
   });
 
   it('clears what it was showing without changing whether it follows', () => {
     const c = createFocusController();
-    c.onAuditEvent(sobytie('focus_requested', YAKOR));
+    c.onAuditEvent(auditEvent('focus_requested', ANCHOR));
     c.clearTarget();
     expect(c.target).toBeNull();
     expect(c.mode).toBe('follow');
