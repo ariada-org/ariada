@@ -53,33 +53,33 @@ describe('every rule still reaches its checks', () => {
   // Asserted before anything else about shape, because axe does not object to a
   // rule whose check is absent — it declines to run it, the scan reports
   // nothing, and nothing distinguishes that from a clean page.
-  const izvestnye = new Set(checks.map((c) => c.id));
+  const known = new Set(checks.map((c) => c.id));
 
   it('names a check for every rule, in at least one of the three lists', () => {
-    const pustye = rules.filter(
+    const empty = rules.filter(
       (r) => (r.any?.length ?? 0) + (r.all?.length ?? 0) + (r.none?.length ?? 0) === 0,
     );
-    expect(pustye.map((r) => r.id)).toEqual([]);
+    expect(empty.map((r) => r.id)).toEqual([]);
   });
 
   it.each(['any', 'all', 'none'] as const)(
     'resolves every check named in %s to a check that exists',
-    (spisok) => {
-      const propavshie: string[] = [];
+    (list) => {
+      const missing: string[] = [];
       for (const rule of rules) {
-        for (const id of rule[spisok] ?? []) {
-          if (typeof id === 'string' && !izvestnye.has(id)) {
-            propavshie.push(`${rule.id} → ${id}`);
+        for (const id of rule[list] ?? []) {
+          if (typeof id === 'string' && !known.has(id)) {
+            missing.push(`${rule.id} → ${id}`);
           }
         }
       }
-      expect(propavshie).toEqual([]);
+      expect(missing).toEqual([]);
     },
   );
 
   it('gives every check something to run', () => {
-    const bez_tela = checks.filter((c) => typeof c.evaluate !== 'function' && c.evaluate === undefined);
-    expect(bez_tela.map((c) => c.id)).toEqual([]);
+    const noBody = checks.filter((c) => typeof c.evaluate !== 'function' && c.evaluate === undefined);
+    expect(noBody.map((c) => c.id)).toEqual([]);
   });
 });
 
@@ -89,16 +89,16 @@ describe('the adaptation does not share state with its source', () => {
   // which is the only way that omission would ever have been noticed.
   it.each(['any', 'all', 'none', 'tags'] as const)(
     'copies %s rather than handing over the original array',
-    (pole) => {
+    (field) => {
       // Two collections that look identical and are the same array behave
       // identically until one of them is edited, and then the source of the
       // edit is the last place anyone looks.
-      const razdelennye: string[] = [];
+      const shared: string[] = [];
       for (const rule of rules) {
         const source = allRules.find((r) => r.id === rule.id);
-        if (source !== undefined && rule[pole] === source[pole]) razdelennye.push(rule.id);
+        if (source !== undefined && rule[field] === source[field]) shared.push(rule.id);
       }
-      expect(razdelennye).toEqual([]);
+      expect(shared).toEqual([]);
     },
   );
 });
@@ -108,15 +108,15 @@ describe('optional parts are absent rather than present and undefined', () => {
     // The distinction is invisible in the types and decisive to axe, which
     // reads the property and would be handed undefined where it expects a
     // function.
-    const bez_matches = allRules.filter((r) => r.matches === undefined).map((r) => r.id);
-    const adaptirovannye = rules.filter((r) => bez_matches.includes(r.id));
-    expect(adaptirovannye.length).toBeGreaterThan(0);
-    for (const r of adaptirovannye) expect(Object.hasOwn(r, 'matches')).toBe(false);
+    const withoutMatches = allRules.filter((r) => r.matches === undefined).map((r) => r.id);
+    const adapted = rules.filter((r) => withoutMatches.includes(r.id));
+    expect(adapted.length).toBeGreaterThan(0);
+    for (const r of adapted) expect(Object.hasOwn(r, 'matches')).toBe(false);
   });
 
   it('omits metadata on checks that carry none', () => {
-    const bez_metadannyh = allChecks.filter((c) => c.metadata === undefined).map((c) => c.id);
-    for (const id of bez_metadannyh) {
+    const withoutMetadata = allChecks.filter((c) => c.metadata === undefined).map((c) => c.id);
+    for (const id of withoutMetadata) {
       const adapted = checks.find((c) => c.id === id);
       expect(adapted && Object.hasOwn(adapted, 'metadata')).toBe(false);
     }
@@ -125,11 +125,11 @@ describe('optional parts are absent rather than present and undefined', () => {
 
 describe('registering on an axe instance', () => {
   it('hands over the payload itself, unaltered', () => {
-    const peredano: unknown[] = [];
-    const poddelnyy: AxeConfigurable = { configure: (spec) => void peredano.push(spec) };
-    registerAriadaRules(poddelnyy);
-    expect(peredano).toEqual([ariadaAxeRuleset]);
-    expect(peredano[0]).toBe(ariadaAxeRuleset);
+    const handedOver: unknown[] = [];
+    const fakeAxe: AxeConfigurable = { configure: (spec) => void handedOver.push(spec) };
+    registerAriadaRules(fakeAxe);
+    expect(handedOver).toEqual([ariadaAxeRuleset]);
+    expect(handedOver[0]).toBe(ariadaAxeRuleset);
   });
 
   it('is accepted by real axe-core', async () => {
