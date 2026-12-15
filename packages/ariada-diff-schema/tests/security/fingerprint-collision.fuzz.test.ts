@@ -20,7 +20,7 @@ describe('fingerprint collision canary (security)', () => {
   // coverage". A test about collisions must not be decided by a clock.
   it('5000 distinct findings produce 5000 distinct fingerprints', () => {
     const seen = new Map<string, string>();
-    let stolknovenie: string | undefined;
+    let collision: string | undefined;
 
     for (let i = 0; i < 5000; i++) {
       const f: Finding = {
@@ -34,14 +34,14 @@ describe('fingerprint collision canary (security)', () => {
       // are most of this test's cost, and the first one to fail says only that
       // something collided; keeping the earlier finding lets the failure name
       // both sides of the collision, which is what anyone reading it needs.
-      const ranee = seen.get(fp);
-      if (ranee !== undefined && stolknovenie === undefined) {
-        stolknovenie = `${fp} produced by both ${ranee} and ${f.selector}`;
+      const earlier = seen.get(fp);
+      if (earlier !== undefined && collision === undefined) {
+        collision = `${fp} produced by both ${earlier} and ${f.selector}`;
       }
       seen.set(fp, f.selector);
     }
 
-    expect(stolknovenie).toBeUndefined();
+    expect(collision).toBeUndefined();
     expect(seen.size).toBe(5000);
   }, 30_000);
 });

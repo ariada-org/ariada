@@ -147,31 +147,31 @@ describe('normaliseSelector – ReDoS resistance in nth-child depth counter', ()
     // rather than the microseconds — and the times are divided by that number.
     // What is compared is the cost of ONE call at each size, which is what the
     // ratio was always meant to be.
-    const izmerit = (probelov: number, povtorov: number): number => {
-      const input = `div${' '.repeat(probelov)}span:nth-child(2)`;
+    const measure = (spaces: number, repetitions: number): number => {
+      const input = `div${' '.repeat(spaces)}span:nth-child(2)`;
       const start = performance.now();
       let out = '';
-      for (let i = 0; i < povtorov; i += 1) out = normaliseSelector(input);
+      for (let i = 0; i < repetitions; i += 1) out = normaliseSelector(input);
       const elapsed = performance.now() - start;
       // The normalised output collapses whitespace, so the nth-child ends up at
       // depth 2 (one space run = one combinator boundary) and is preserved.
       expect(out).toContain(':nth-child(2)');
-      return elapsed / povtorov;
+      return elapsed / repetitions;
     };
 
     // The cheapest of three, because noise is one-sided: every disturbance makes
     // a run slower, so the smallest observation is closest to the cost itself.
-    const deshevle_vsego = (probelov: number, povtorov: number, raz = 3): number => {
-      let luchshee = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < raz; i += 1) luchshee = Math.min(luchshee, izmerit(probelov, povtorov));
-      return luchshee;
+    const cheapestOf = (spaces: number, repetitions: number, runs = 3): number => {
+      let best = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < runs; i += 1) best = Math.min(best, measure(spaces, repetitions));
+      return best;
     };
 
-    izmerit(25_000, 1); // warm the code path
-    const maloe = Math.max(deshevle_vsego(25_000, 100), 0.0005);
-    const bolshoe = deshevle_vsego(250_000, 2);
+    measure(25_000, 1); // warm the code path
+    const small = Math.max(cheapestOf(25_000, 100), 0.0005);
+    const large = cheapestOf(250_000, 2);
 
-    expect(bolshoe / maloe).toBeLessThan(40);
+    expect(large / small).toBeLessThan(40);
     // An explicit budget: this case measures, so it is genuinely slower than its
     // neighbours, and the default limit is a default rather than a statement
     // about it. It failed on that limit under the coverage sweep once already.

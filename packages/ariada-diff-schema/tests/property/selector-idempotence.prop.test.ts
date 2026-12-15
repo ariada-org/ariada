@@ -45,9 +45,9 @@ describe('selector normalisation idempotence (property)', () => {
       const parts: string[] = [];
       for (let d = 0; d < depth; d++) {
         const tag = ['main', 'div', 'span', 'button', 'a'][rng() % 5] ?? 'div';
-        const klass = rng() % 2 === 0 ? `.css-${(rng() % 100000).toString(16)}` : '';
+        const cls = rng() % 2 === 0 ? `.css-${(rng() % 100000).toString(16)}` : '';
         const nth = rng() % 3 === 0 ? `:nth-child(${(rng() % 9) + 1})` : '';
-        parts.push(`${tag}${klass}${nth}`);
+        parts.push(`${tag}${cls}${nth}`);
       }
       const sel = parts.join(' > ');
       const once = normaliseSelector(sel);
