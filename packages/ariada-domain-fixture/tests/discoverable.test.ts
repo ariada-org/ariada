@@ -30,10 +30,10 @@ import { describe, expect, it } from 'vitest';
 
 import fixtureDomainDefault, { fixtureDomain } from '../src/index.js';
 
-const KOREN_PAKETA = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 async function manifest(): Promise<Record<string, unknown>> {
-  return JSON.parse(await readFile(resolve(KOREN_PAKETA, 'package.json'), 'utf8')) as Record<
+  return JSON.parse(await readFile(resolve(PACKAGE_ROOT, 'package.json'), 'utf8')) as Record<
     string,
     unknown
   >;
@@ -76,8 +76,8 @@ describe('the contract the scanner checks', () => {
     // remove one of them by the deduplication rule, and the suite that relies on
     // this fixture would be asserting about a domain that is not there.
     const { discoverDomains } = await import('@ariada-org/core-engine');
-    const vstroennye = discoverDomains({ includeBuiltins: true }).map((d) => d.id);
-    expect(vstroennye).not.toContain(fixtureDomain.id);
+    const builtins = discoverDomains({ includeBuiltins: true }).map((d) => d.id);
+    expect(builtins).not.toContain(fixtureDomain.id);
   });
 });
 
@@ -90,17 +90,17 @@ describe('doing nothing, on purpose and observably', () => {
     // A fixture that quietly contributed features would corrupt every
     // acceptance run it takes part in, and the corruption would be attributed
     // to whatever real domain ran beside it.
-    const zapisano: unknown[] = [];
+    const written: unknown[] = [];
     const sink = new Proxy(
       {},
       {
-        get: () => (...args: unknown[]) => void zapisano.push(args),
-        set: (_t, k, v) => (zapisano.push([k, v]), true),
+        get: () => (...args: unknown[]) => void written.push(args),
+        set: (_t, k, v) => (written.push([k, v]), true),
       },
     ) as never;
     fixtureDomain.extractors.perElement?.({} as never, sink);
     fixtureDomain.extractors.perDocument?.({} as never, sink);
-    expect(zapisano).toEqual([]);
+    expect(written).toEqual([]);
   });
 
   it('survives being handed nothing at all where a snapshot belongs', () => {
@@ -115,13 +115,13 @@ describe('doing nothing, on purpose and observably', () => {
 describe('merging with the rest', () => {
   it('takes its place beside the built-in domains', async () => {
     const { discoverDomains } = await import('@ariada-org/core-engine');
-    const vse = discoverDomains({ modules: [fixtureDomain] });
-    expect(vse.map((d) => d.id)).toContain('fixture-domain');
+    const all = discoverDomains({ modules: [fixtureDomain] });
+    expect(all.map((d) => d.id)).toContain('fixture-domain');
   });
 
   it('is not doubled when it arrives twice', () => {
-    const odin = dedupeDomainsById([fixtureDomain, fixtureDomain] as DomainModule[]);
-    expect(odin).toHaveLength(1);
+    const one = dedupeDomainsById([fixtureDomain, fixtureDomain] as DomainModule[]);
+    expect(one).toHaveLength(1);
   });
 });
 
@@ -133,11 +133,11 @@ describe('the whole point, checked whole', () => {
     // what it returns on a workspace with no third-party domains, so the
     // acceptance suite for the scanner would pass while testing nothing.
     const { discoverDomains } = await import('@ariada-org/multi-domain');
-    const koren_repozitoriya = resolve(KOREN_PAKETA, '..', '..');
-    const naydennye = await discoverDomains({
-      packageRoots: [koren_repozitoriya],
+    const repoRoot = resolve(PACKAGE_ROOT, '..', '..');
+    const found = await discoverDomains({
+      packageRoots: [repoRoot],
       includeBuiltins: false,
     });
-    expect(naydennye.map((d) => d.id)).toContain('fixture-domain');
+    expect(found.map((d) => d.id)).toContain('fixture-domain');
   });
 });
