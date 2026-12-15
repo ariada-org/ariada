@@ -1,9 +1,9 @@
-// Тесты собираются и рядом с исходником, и в отдельном каталоге.
+// Tests are collected both beside the source and in a separate directory.
 //
-// ОТКУДА. Настройка собирала только `tests/**`. Сторож на очистку разметки лежал
-// в `src/` рядом с тем, что стережёт, — и не запускался ни разу. Он выглядел
-// покрытием: файл на месте, имя говорящее, содержимое верное. Снятие правки его
-// не роняло, потому что ронять было нечего.
+// WHY. The configuration collected only `tests/**`. The guard for markup
+// stripping lay in `src/` beside what it guards — and never ran once. It
+// looked like coverage: file in place, telling name, correct contents.
+// Removing the fix did not fail it, because there was nothing to fail.
 //
-// Тест, который никто не гоняет, и тест, который проходит, издали одного цвета.
+// A test nobody runs and a test that passes look the same colour from a distance.
 export default { test: { include: ['src/**/*.test.ts', 'tests/**/*.test.ts'] } };
