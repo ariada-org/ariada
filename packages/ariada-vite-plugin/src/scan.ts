@@ -110,15 +110,15 @@ function attr(tag: string, name: string): string | undefined {
  * current value, costs nothing and ends the tag where it actually ends.
  */
 /**
- * Убирает разметку из отрывка текста.
+ * Removes markup from a piece of text.
  *
- * Вывезено намеренно. Оно и раньше было верным, но проверить его можно было
- * только через сканер, а сканер для тех входов, где старое и новое расходятся,
- * не возвращает находок вовсе — три попытки дали три одинаковых ответа. Тест,
- * проходящий при обеих постановках, ничего не стережёт, и вторым таким тестом
- * беда только переезжает.
+ * Extracted deliberately. It was correct before, too, but it could only be
+ * checked through the scanner, and the scanner returns no findings at all
+ * for the inputs where old and new diverge — three attempts gave three
+ * identical answers. A test that passes under both readings guards nothing,
+ * and a second such test only moves the trouble.
  *
- * Строковое преобразование с тонким уговором заслуживает проверки напрямую.
+ * A string transformation with a subtle contract deserves a direct check.
  */
 export function stripTags(value: string): string {
   let out = '';
