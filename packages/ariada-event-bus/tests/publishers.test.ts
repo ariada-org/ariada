@@ -34,7 +34,7 @@ import {
 } from '../src/index.js';
 import { JsonlEventPublisher } from '../src/node.js';
 
-function sobytie(type: 'scan.requested' | 'scan.completed' = 'scan.requested'): ProductEvent {
+function makeEvent(type: 'scan.requested' | 'scan.completed' = 'scan.requested'): ProductEvent {
   return createProductEvent(type, {
     source: 'test',
     tenantId: 't-1',
@@ -48,22 +48,22 @@ function sobytie(type: 'scan.requested' | 'scan.completed' = 'scan.requested'): 
 }
 
 /** A fetch that records what it was called with and answers as told. */
-function poddelnyy_fetch(otvet: { ok: boolean; status: number; body: unknown }) {
-  const zvonki: { url: string; init: RequestInit }[] = [];
+function fakeFetch(reply: { ok: boolean; status: number; body: unknown }) {
+  const calls: { url: string; init: RequestInit }[] = [];
   const f = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-    zvonki.push({ url: String(url), init: init ?? {} });
+    calls.push({ url: String(url), init: init ?? {} });
     return {
-      ok: otvet.ok,
-      status: otvet.status,
-      json: async () => otvet.body,
+      ok: reply.ok,
+      status: reply.status,
+      json: async () => reply.body,
     } as unknown as Response;
   });
-  return { f: f as unknown as typeof globalThis.fetch, zvonki };
+  return { f: f as unknown as typeof globalThis.fetch, calls };
 }
 
 describe('the publisher that does nothing', () => {
   it('says it skipped, and names the event it skipped', async () => {
-    const e = sobytie();
+    const e = makeEvent();
     await expect(new NoopEventPublisher().publish(e)).resolves.toEqual({
       eventId: e.id,
       status: 'skipped',
@@ -73,39 +73,39 @@ describe('the publisher that does nothing', () => {
 
 describe('the HTTP publisher', () => {
   it('appends the ingress path to a bare origin', async () => {
-    const { f, zvonki } = poddelnyy_fetch({ ok: true, status: 200, body: { eventId: 'x', status: 'published' } });
-    await new HttpEventPublisher({ endpoint: 'https://bus.example', token: 't', fetch: f }).publish(sobytie());
-    expect(zvonki[0]?.url).toBe('https://bus.example/api/events');
+    const { f, calls } = fakeFetch({ ok: true, status: 200, body: { eventId: 'x', status: 'published' } });
+    await new HttpEventPublisher({ endpoint: 'https://bus.example', token: 't', fetch: f }).publish(makeEvent());
+    expect(calls[0]?.url).toBe('https://bus.example/api/events');
   });
 
   it('does not double the slash when the origin already ends in one', async () => {
     // The case a caller produces by joining strings, and the one a hand-written
     // fixture never has.
-    const { f, zvonki } = poddelnyy_fetch({ ok: true, status: 200, body: { eventId: 'x', status: 'published' } });
-    await new HttpEventPublisher({ endpoint: 'https://bus.example/', token: 't', fetch: f }).publish(sobytie());
-    expect(zvonki[0]?.url).toBe('https://bus.example/api/events');
+    const { f, calls } = fakeFetch({ ok: true, status: 200, body: { eventId: 'x', status: 'published' } });
+    await new HttpEventPublisher({ endpoint: 'https://bus.example/', token: 't', fetch: f }).publish(makeEvent());
+    expect(calls[0]?.url).toBe('https://bus.example/api/events');
   });
 
   it('leaves an address that already names the ingress alone', async () => {
-    const { f, zvonki } = poddelnyy_fetch({ ok: true, status: 200, body: { eventId: 'x', status: 'published' } });
-    await new HttpEventPublisher({ endpoint: 'https://bus.example/api/events', token: 't', fetch: f }).publish(sobytie());
-    expect(zvonki[0]?.url).toBe('https://bus.example/api/events');
+    const { f, calls } = fakeFetch({ ok: true, status: 200, body: { eventId: 'x', status: 'published' } });
+    await new HttpEventPublisher({ endpoint: 'https://bus.example/api/events', token: 't', fetch: f }).publish(makeEvent());
+    expect(calls[0]?.url).toBe('https://bus.example/api/events');
   });
 
   it('sends the token as a bearer credential and the event as the body', async () => {
-    const { f, zvonki } = poddelnyy_fetch({ ok: true, status: 200, body: { eventId: 'x', status: 'published' } });
-    const e = sobytie();
-    await new HttpEventPublisher({ endpoint: 'https://bus.example', token: 'sekret', fetch: f }).publish(e);
-    const init = zvonki[0]?.init as RequestInit & { headers: Record<string, string> };
+    const { f, calls } = fakeFetch({ ok: true, status: 200, body: { eventId: 'x', status: 'published' } });
+    const e = makeEvent();
+    await new HttpEventPublisher({ endpoint: 'https://bus.example', token: 'secret', fetch: f }).publish(e);
+    const init = calls[0]?.init as RequestInit & { headers: Record<string, string> };
     expect(init.method).toBe('POST');
-    expect(init.headers['authorization']).toBe('Bearer sekret');
+    expect(init.headers['authorization']).toBe('Bearer secret');
     expect(init.headers['content-type']).toBe('application/json');
     expect(JSON.parse(String(init.body)).id).toBe(e.id);
   });
 
   it('turns a refusal into an error naming the event and the status', async () => {
-    const { f } = poddelnyy_fetch({ ok: false, status: 503, body: {} });
-    const e = sobytie();
+    const { f } = fakeFetch({ ok: false, status: 503, body: {} });
+    const e = makeEvent();
     await expect(
       new HttpEventPublisher({ endpoint: 'https://bus.example', token: 't', fetch: f }).publish(e),
     ).rejects.toThrow(new RegExp(`${e.id}.*503`));
@@ -115,19 +115,19 @@ describe('the HTTP publisher', () => {
     // The seam's own side of hostile data. Without this the method hands back
     // whatever arrived, typed as a receipt, and the mismatch surfaces wherever
     // the caller first reads a field — far from here and with no clue why.
-    const { f } = poddelnyy_fetch({ ok: true, status: 200, body: { nothing: 'useful' } });
+    const { f } = fakeFetch({ ok: true, status: 200, body: { nothing: 'useful' } });
     await expect(
-      new HttpEventPublisher({ endpoint: 'https://bus.example', token: 't', fetch: f }).publish(sobytie()),
+      new HttpEventPublisher({ endpoint: 'https://bus.example', token: 't', fetch: f }).publish(makeEvent()),
     ).rejects.toThrow(/receipt/i);
   });
 
   it('refuses to send an event that would not survive validation', async () => {
-    const { f, zvonki } = poddelnyy_fetch({ ok: true, status: 200, body: { eventId: 'x', status: 'published' } });
-    const isporchennoe = { ...sobytie(), id: '' } as ProductEvent;
+    const { f, calls } = fakeFetch({ ok: true, status: 200, body: { eventId: 'x', status: 'published' } });
+    const corrupted = { ...makeEvent(), id: '' } as ProductEvent;
     await expect(
-      new HttpEventPublisher({ endpoint: 'https://bus.example', token: 't', fetch: f }).publish(isporchennoe),
+      new HttpEventPublisher({ endpoint: 'https://bus.example', token: 't', fetch: f }).publish(corrupted),
     ).rejects.toThrow(/id/);
-    expect(zvonki).toHaveLength(0);
+    expect(calls).toHaveLength(0);
   });
 });
 
@@ -143,7 +143,7 @@ describe('the fan-out publisher', () => {
     // intention rather than a behaviour, and no test can tell it from its own
     // absence. Said here so the next reader does not take a green run as proof
     // that the branch is load-bearing.
-    const e = sobytie();
+    const e = makeEvent();
     await expect(new FanoutEventPublisher([]).publish(e)).resolves.toEqual({
       eventId: e.id,
       status: 'skipped',
@@ -155,37 +155,37 @@ describe('the fan-out publisher', () => {
       receipt('queued'),
       receipt('published'),
       receipt('skipped'),
-    ]).publish(sobytie());
+    ]).publish(makeEvent());
     expect(d.status).toBe('published');
   });
 
   it('falls back to the first receipt when nobody published', async () => {
-    const d = await new FanoutEventPublisher([receipt('queued'), receipt('skipped')]).publish(sobytie());
+    const d = await new FanoutEventPublisher([receipt('queued'), receipt('skipped')]).publish(makeEvent());
     expect(d.status).toBe('queued');
   });
 
   it('reaches every publisher, not only until one succeeds', async () => {
-    const zvali: string[] = [];
-    const imenovannyy = (name: string): EventPublisher => ({
+    const called: string[] = [];
+    const named = (name: string): EventPublisher => ({
       publish: async (e) => {
-        zvali.push(name);
+        called.push(name);
         return { eventId: e.id, status: 'published' as const };
       },
     });
-    await new FanoutEventPublisher([imenovannyy('a'), imenovannyy('b')]).publish(sobytie());
-    expect(zvali.sort((odin, drugoy) => odin.localeCompare(drugoy, 'en'))).toEqual(['a', 'b']);
+    await new FanoutEventPublisher([named('a'), named('b')]).publish(makeEvent());
+    expect(called.sort((a, b) => a.localeCompare(b, 'en'))).toEqual(['a', 'b']);
   });
 
   it('fails the whole publication when one publisher throws', async () => {
     // Named rather than assumed: there is no partial success here, and a caller
     // that retries will publish again to the ones that already accepted.
-    const padayushchiy: EventPublisher = {
+    const failing: EventPublisher = {
       publish: async () => {
         throw new Error('downstream is down');
       },
     };
     await expect(
-      new FanoutEventPublisher([receipt('published'), padayushchiy]).publish(sobytie()),
+      new FanoutEventPublisher([receipt('published'), failing]).publish(makeEvent()),
     ).rejects.toThrow(/downstream is down/);
   });
 });
@@ -193,34 +193,34 @@ describe('the fan-out publisher', () => {
 describe('the in-memory bus', () => {
   it('delivers to a subscriber with no filter', async () => {
     const bus = new InMemoryEventBus();
-    const poluchennye: ProductEvent[] = [];
-    await bus.subscribe({ durableName: 'a', handler: async (e) => void poluchennye.push(e) });
-    const e = sobytie();
+    const received: ProductEvent[] = [];
+    await bus.subscribe({ durableName: 'a', handler: async (e) => void received.push(e) });
+    const e = makeEvent();
     await expect(bus.publish(e)).resolves.toMatchObject({ eventId: e.id, status: 'published' });
-    expect(poluchennye).toHaveLength(1);
+    expect(received).toHaveLength(1);
   });
 
   it('delivers only the types a subscriber asked for', async () => {
     const bus = new InMemoryEventBus();
-    const poluchennye: string[] = [];
+    const received: string[] = [];
     await bus.subscribe({
       durableName: 'a',
       eventTypes: ['scan.completed'],
-      handler: async (e) => void poluchennye.push(e.type),
+      handler: async (e) => void received.push(e.type),
     });
-    await bus.publish(sobytie('scan.requested'));
-    await bus.publish(sobytie('scan.completed'));
-    expect(poluchennye).toEqual(['scan.completed']);
+    await bus.publish(makeEvent('scan.requested'));
+    await bus.publish(makeEvent('scan.completed'));
+    expect(received).toEqual(['scan.completed']);
   });
 
   it('treats an empty list of types as nothing, not as everything', async () => {
     // It reads like "no filter" and means "no types". Both readings are
     // defensible, so the one the code holds is written down here.
     const bus = new InMemoryEventBus();
-    let dostavleno = 0;
-    await bus.subscribe({ durableName: 'a', eventTypes: [], handler: async () => void dostavleno++ });
-    await bus.publish(sobytie());
-    expect(dostavleno).toBe(0);
+    let delivered = 0;
+    await bus.subscribe({ durableName: 'a', eventTypes: [], handler: async () => void delivered++ });
+    await bus.publish(makeEvent());
+    expect(delivered).toBe(0);
   });
 
   it('refuses a second subscription under a name already taken', async () => {
@@ -233,46 +233,46 @@ describe('the in-memory bus', () => {
 
   it('stops delivering after a subscription closes, and frees its name', async () => {
     const bus = new InMemoryEventBus();
-    let dostavleno = 0;
-    const s = await bus.subscribe({ durableName: 'a', handler: async () => void dostavleno++ });
+    let delivered = 0;
+    const s = await bus.subscribe({ durableName: 'a', handler: async () => void delivered++ });
     await s.close();
-    await bus.publish(sobytie());
-    expect(dostavleno).toBe(0);
+    await bus.publish(makeEvent());
+    expect(delivered).toBe(0);
     await expect(bus.subscribe({ durableName: 'a', handler: async () => {} })).resolves.toBeTruthy();
   });
 
   it('refuses to deliver an event that would not survive validation', async () => {
     const bus = new InMemoryEventBus();
-    let dostavleno = 0;
-    await bus.subscribe({ durableName: 'a', handler: async () => void dostavleno++ });
-    await expect(bus.publish({ ...sobytie(), version: 99 } as unknown as ProductEvent)).rejects.toThrow(
+    let delivered = 0;
+    await bus.subscribe({ durableName: 'a', handler: async () => void delivered++ });
+    await expect(bus.publish({ ...makeEvent(), version: 99 } as unknown as ProductEvent)).rejects.toThrow(
       /version/,
     );
-    expect(dostavleno).toBe(0);
+    expect(delivered).toBe(0);
   });
 });
 
 describe('the file publisher', () => {
   it('writes one line per event and creates the directory it needs', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'event-bus-'));
-    const put = join(dir, 'nested', 'events.jsonl');
-    const izdatel = new JsonlEventPublisher(put);
-    const a = sobytie('scan.requested');
-    const b = sobytie('scan.completed');
-    await izdatel.publish(a);
-    await izdatel.publish(b);
-    const stroki = (await readFile(put, 'utf8')).trim().split('\n');
-    expect(stroki).toHaveLength(2);
-    expect(JSON.parse(stroki[0] ?? '{}').id).toBe(a.id);
-    expect(JSON.parse(stroki[1] ?? '{}').type).toBe('scan.completed');
+    const path = join(dir, 'nested', 'events.jsonl');
+    const publisher = new JsonlEventPublisher(path);
+    const a = makeEvent('scan.requested');
+    const b = makeEvent('scan.completed');
+    await publisher.publish(a);
+    await publisher.publish(b);
+    const lines = (await readFile(path, 'utf8')).trim().split('\n');
+    expect(lines).toHaveLength(2);
+    expect(JSON.parse(lines[0] ?? '{}').id).toBe(a.id);
+    expect(JSON.parse(lines[1] ?? '{}').type).toBe('scan.completed');
   });
 
   it('refuses an event that would not survive validation, and writes nothing', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'event-bus-'));
-    const put = join(dir, 'events.jsonl');
+    const path = join(dir, 'events.jsonl');
     await expect(
-      new JsonlEventPublisher(put).publish({ ...sobytie(), source: '' } as ProductEvent),
+      new JsonlEventPublisher(path).publish({ ...makeEvent(), source: '' } as ProductEvent),
     ).rejects.toThrow(/source/);
-    await expect(readFile(put, 'utf8')).rejects.toThrow();
+    await expect(readFile(path, 'utf8')).rejects.toThrow();
   });
 });
