@@ -146,11 +146,11 @@ describe('startMultiRootHttpServer', () => {
       // millisecond, the same order as a single descheduling, so a lone reading
       // is mostly noise. Twenty repetitions put both sides above that floor and
       // scale together.
-      const POVTOROV = 20;
-      const izmerit = (kosyh: number): number => {
+      const REPETITIONS = 20;
+      const measure = (slashes: number): number => {
         const start = performance.now();
-        for (let i = 0; i < POVTOROV; i += 1) {
-          expect(server.urlFor('/'.repeat(kosyh), 'basic.html')).toBe(
+        for (let i = 0; i < REPETITIONS; i += 1) {
+          expect(server.urlFor('/'.repeat(slashes), 'basic.html')).toBe(
             `${server.origin}/basic.html`,
           );
         }
@@ -162,19 +162,19 @@ describe('startMultiRootHttpServer', () => {
       // work. A single reading reproduced the original problem in a new form in
       // a sibling package, where parallel suites pushed the ratio to 65 with no
       // code change.
-      const deshevle_vsego = (kosyh: number, raz = 5): number => {
-        let luchshee = Number.POSITIVE_INFINITY;
-        for (let i = 0; i < raz; i += 1) luchshee = Math.min(luchshee, izmerit(kosyh));
-        return luchshee;
+      const cheapestOf = (slashes: number, runs = 5): number => {
+        let best = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < runs; i += 1) best = Math.min(best, measure(slashes));
+        return best;
       };
 
-      izmerit(5_000); // warm the path
-      const maloe = Math.max(deshevle_vsego(5_000), 0.05);
-      const bolshoe = deshevle_vsego(50_000);
+      measure(5_000); // warm the path
+      const small = Math.max(cheapestOf(5_000), 0.05);
+      const large = cheapestOf(50_000);
 
       // Ten times the input: linear grows about tenfold, quadratic about a
       // hundredfold; forty sits between them and survives a loaded machine.
-      expect(bolshoe / maloe).toBeLessThan(40);
+      expect(large / small).toBeLessThan(40);
     });
   });
 

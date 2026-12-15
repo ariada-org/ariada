@@ -20,20 +20,21 @@
 
   // Listen for messages from the extension bridge.
   //
-  // ОТПРАВИТЕЛЬ ПРОВЕРЯЕТСЯ, И ЭТО НЕ ПРИДИРКА К ОБРАЗЦУ.
+  // THE SENDER IS CHECKED, AND THAT IS NOT NITPICKING THE SAMPLE.
   //
-  // Кадр в песочнице принимает сообщения от кого угодно: любая страница,
-  // получившая ссылку на это окно, шлёт сюда что хочет, и без проверки
-  // отправителя это разбирается наравне с настоящим мостом.
+  // A frame in a sandbox accepts messages from anyone: any page that
+  // obtained a reference to this window sends here whatever it likes, and
+  // without a sender check that is parsed on a par with the real bridge.
   //
-  // Настоящей принимающей стороны у этого протокола ещё нет — построят её по
-  // этому образцу, и непроверенный приём спишут вместе с остальным. Соседний
-  // плагин уже делает так, как надо: `if (event.source !== parent) return;`.
-  // Пусть образец учит тому же, а не обратному.
+  // This protocol has no real receiving side yet — it will be built from
+  // this sample, and an unchecked receive will be copied along with the
+  // rest. A neighbouring plugin already does it right:
+  // `if (event.source !== parent) return;`. Let the sample teach the same,
+  // not the opposite.
   //
-  // Обратную сторону — отправку с «*» — исправить нельзя: у кадра в песочнице
-  // источник равен null, адресовать его по имени невозможно, и «*» там
-  // единственное, что работает. Потому и важна проверка на приёме.
+  // The sending side — posting with "*" — cannot be fixed: a sandboxed
+  // frame's source is null, it cannot be addressed by name, and "*" is the
+  // only thing that works there. That is why the check on receive matters.
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent) return;
     var msg = event.data;
