@@ -115,19 +115,19 @@ export class HttpEventPublisher implements EventPublisher {
  * ingress was the source. Refusing here names the event and the seam.
  */
 function assertPublishReceipt(value: unknown, eventId: string): PublishReceipt {
-    const zapis = typeof value === 'object' && value !== null && !Array.isArray(value)
+    const record = typeof value === 'object' && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : undefined;
-    const status = zapis?.['status'];
+    const status = record?.['status'];
     if (
-        zapis === undefined ||
-        typeof zapis['eventId'] !== 'string' ||
+        record === undefined ||
+        typeof record['eventId'] !== 'string' ||
         (status !== 'published' && status !== 'queued' && status !== 'skipped')
     ) {
         throw new Error(`event ingress returned something that is not a receipt for ${eventId}`);
     }
-    const receipt: PublishReceipt = { eventId: zapis['eventId'], status };
-    if (typeof zapis['sequence'] === 'number') receipt.sequence = zapis['sequence'];
+    const receipt: PublishReceipt = { eventId: record['eventId'], status };
+    if (typeof record['sequence'] === 'number') receipt.sequence = record['sequence'];
     return receipt;
 }
 export class FanoutEventPublisher implements EventPublisher {
