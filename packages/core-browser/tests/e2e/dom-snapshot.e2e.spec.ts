@@ -194,8 +194,8 @@ test('snapshot is enrichable with __fg / __bg / __large from live computed style
       return 'rgb(255, 255, 255)';
     }
 
-    // Array.from, а не перебор списка узлов: в наборе библиотек этого пакета
-    // нет DOM.Iterable, и `for…of` по NodeList не типизируется.
+    // Array.from, not a walk over the node list: this package's library
+    // set has no DOM.Iterable, and `for…of` over a NodeList does not typecheck.
     for (const el of Array.from(document.querySelectorAll(SELECTOR))) {
       const tag = el.tagName.toLowerCase();
       const used = (seenByTag.get(tag) ?? 0) + 1;
@@ -250,6 +250,6 @@ test('snapshot is enrichable with __fg / __bg / __large from live computed style
     ],
   };
   expect(synthAxNode.properties).toHaveLength(3);
-  const propNames = synthAxNode.properties.map((p) => p.name).sort((odin, drugoy) => odin.localeCompare(drugoy, 'en'));
+  const propNames = synthAxNode.properties.map((p) => p.name).sort((a, b) => a.localeCompare(b, 'en'));
   expect(propNames).toEqual(['__bg', '__fg', '__large']);
 });
