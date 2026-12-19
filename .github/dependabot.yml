@@ -189,18 +189,3 @@ updates:
     labels:
       - dependencies
       - docker
-  # Added when this image's base was pinned by digest. A pin without something
-  # raising it is how a hole gets preserved rather than closed: the other three
-  # build files were already watched, this one was not, and pinning it alone
-  # would have frozen it with nobody to notice.
-  - package-ecosystem: docker
-    directory: '/services/backend'
-    schedule:
-      interval: monthly
-      day: monday
-      time: '08:00'
-      timezone: 'Europe/Stockholm'
-    open-pull-requests-limit: 2
-    labels:
-      - dependencies
-      - docker
