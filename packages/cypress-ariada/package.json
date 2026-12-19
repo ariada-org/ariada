@@ -47,7 +47,7 @@
     "@ariada-org/cli": "workspace:*"
   },
   "peerDependencies": {
-    "cypress": "^13.0.0 || ^14.0.0"
+    "cypress": "^13.0.0 || ^14.0.0 || ^15.0.0 || ^16.0.0"
   },
   "peerDependenciesMeta": {
     "cypress": {
@@ -56,7 +56,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
-    "cypress": "^14.5.4",
+    "cypress": "^16.5.1",
     "rimraf": "^6.0.1",
     "typescript": "^5.7.2",
     "vitest": "^4.1.0"
