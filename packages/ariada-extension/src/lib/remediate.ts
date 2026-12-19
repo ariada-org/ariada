@@ -60,6 +60,7 @@ function toCss([r, g, b]: RGB): string {
 function hasBackgroundImage(cs: CSSStyleDeclaration): boolean {
   return !['', 'none', 'initial'].includes(cs.backgroundImage);
 }
+
 // Effective background: walk ancestors until a non-transparent bg is found.
 // `null` when that background is not a plain colour — a background image sits on
 // the path — because the colour then says nothing certain about what is behind
