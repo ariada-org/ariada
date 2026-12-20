@@ -7,6 +7,12 @@
   "exports": {
     ".": "./src/mod.ts"
   },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "jsr.json"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
