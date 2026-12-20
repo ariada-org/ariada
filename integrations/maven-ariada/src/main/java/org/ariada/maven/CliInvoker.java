@@ -44,8 +44,7 @@ public final class CliInvoker {
 
     // List form: nothing parses these arguments, so none of them can turn into a
     // command. The program name comes from build configuration, which the person
-    // writing the build already controls. Held by
-    // tests/scripts/test-zapusk-bez-obolochki.sh.
+    // writing the build already controls.
     // nosemgrep: java.lang.security.audit.command-injection-process-builder.command-injection-process-builder
     Process process = new ProcessBuilder(command)
         .directory(request.workingDirectory().toFile())
