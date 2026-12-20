@@ -17,9 +17,9 @@
     "node": ">=22"
   },
   "devDependencies": {
-    "@framer/plugin": "latest",
-    "@vitejs/plugin-react": "latest",
-    "vite": "latest",
+    "@framer/plugin": ">=5.2.0 <6",
+    "@vitejs/plugin-react": ">=6.3.1 <7",
+    "vite": ">=8.4.2 <9",
     "typescript": "^5.7.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

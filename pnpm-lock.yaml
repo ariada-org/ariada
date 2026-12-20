@@ -266,10 +266,10 @@ importers:
   integrations/framer-ariada:
     devDependencies:
       '@framer/plugin':
-        specifier: latest
+        specifier: '>=5.2.0 <6'
         version: 5.2.0(csstype@3.2.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vitejs/plugin-react':
-        specifier: latest
+        specifier: '>=6.3.1 <7'
         version: 6.3.1(vite@8.4.4(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1))
       react:
         specifier: ^19.0.0
@@ -281,7 +281,7 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
       vite:
-        specifier: latest
+        specifier: '>=8.4.2 <9'
         version: 8.4.4(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1)
 
   integrations/grunt-ariada:
@@ -24337,7 +24337,7 @@ snapshots:
 
   '@vitejs/plugin-react@6.3.1(vite@8.4.4(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1))':
     dependencies:
-      '@rolldown/pluginutils': 1.1.1
+      '@rolldown/pluginutils': 1.1.2
       vite: 8.4.4(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1)
 
   '@vitejs/plugin-vue@5.2.4(vite@6.4.6(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1))(vue@3.5.42(typescript@5.9.3))':
@@ -24347,7 +24347,7 @@ snapshots:
 
   '@vitejs/plugin-vue@6.0.8(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1))(vue@3.5.45(typescript@5.9.3))':
     dependencies:
-      '@rolldown/pluginutils': 1.1.1
+      '@rolldown/pluginutils': 1.1.2
       vite: 8.4.4(@types/node@22.20.8)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.21.0)(yaml@2.9.1)
       vue: 3.5.45(typescript@5.9.3)
 
@@ -33814,7 +33814,7 @@ snapshots:
   rolldown@1.2.7:
     dependencies:
       '@oxc-project/types': 0.148.0
-      '@rolldown/pluginutils': 1.1.1
+      '@rolldown/pluginutils': 1.1.2
     optionalDependencies:
       '@rolldown/binding-android-arm-eabi': 1.2.7
       '@rolldown/binding-android-arm64': 1.2.7
