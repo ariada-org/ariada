@@ -2,11 +2,10 @@
   // SPDX-FileCopyrightText: 2026 Agonist Development AB
   // SPDX-License-Identifier: Apache-2.0
   //
-  // <LiveRoom> — the reusable three-pane Live Audit Room shell, ported from
-  // stroyka's LiveReviewRoom pattern. LEFT: the catalog of things under audit
-  // (document sheets there, project pages/URLs here). CENTRE: the subject (a PDF
-  // sheet there, a live SITE here) — supplied by the host as a snippet. RIGHT:
-  // findings streaming in as the auditors finish ("готово N из M"), each a card.
+  // <LiveRoom> — the reusable three-pane Live Audit Room shell. LEFT: the
+  // catalog of things under audit. CENTRE: the subject — supplied by the host
+  // as a snippet. RIGHT:
+  // findings streaming in as the auditors finish ("done N of M"), each a card.
   // A live-focus connector draws the eye from the active finding to its place in
   // the subject. The shell owns layout + streaming + focus; the host owns the
   // subject render, the finding card, and the actual auditor (e.g. the Ariada

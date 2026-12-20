@@ -173,16 +173,17 @@
       close.addEventListener('click', () => parent.postMessage({ pluginMessage: { type: 'close-plugin' } }, '*'));
 
       window.onmessage = (event) => {
-        // ОТКУДА ПРИШЛО СООБЩЕНИЕ. Обработчик принимал любое: окно-родитель, чужой
-        // кадр, открывшая страница — всё одно. Показ идёт через `textContent`, так
-        // что разметку не внедрить, но подделать показанный итог проверки можно, а
-        // это ровно то, ради чего его читают.
+        // WHERE THE MESSAGE CAME FROM. The handler accepted any: parent
+        // window, foreign frame, the page that opened us — all one. Display
+        // goes through `textContent`, so markup cannot be injected, but the
+        // shown scan result can be forged — and that is exactly what it is
+        // read for.
         //
-        // Сверяется ОТПРАВИТЕЛЬ, а не адрес. Список разрешённых адресов сломал бы
-        // два законных случая: настольное приложение работает не с того адреса, что
-        // сайт, и самостоятельно размещённая установка — со своего собственного.
-        // Отправитель же ровно один и тот же в любом из них: кадр, в который нас
-        // вложили.
+        // The SENDER is checked, not the address. An allow-list of addresses
+        // would break two legitimate cases: the desktop app works from a
+        // different address than the site, and a self-hosted install from
+        // its own. The sender, though, is exactly one and the same in both:
+        // the frame that embedded us.
         if (event.source !== parent) return;
         const message = event.data.pluginMessage;
         if (!message || message.type !== 'scan-result') return;
