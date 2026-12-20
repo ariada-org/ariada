@@ -36,6 +36,19 @@ inputs:
     description: 'Treat warn-level decisions as fail (true|false).'
     required: false
     default: 'false'
+  triage-provider:
+    description: 'Semantic triage provider for new alt/link texts: "none" (default, off) | "jev" | "generic". When set, the text of new elements is sent to that provider. Advisory only — never changes the gate verdict.'
+    required: false
+    default: 'none'
+  triage-base-url:
+    description: 'Triage provider API root (gateway or self-hosted). Optional.'
+    required: false
+  triage-model:
+    description: 'Triage model name (required for triage-provider=generic). Optional for jev.'
+    required: false
+  triage-api-key:
+    description: 'API key for the triage provider, passed as a secret by the consumer workflow. Read from the environment by the step, never echoed.'
+    required: false
 
 outputs:
   gate-result:
@@ -56,6 +69,9 @@ outputs:
   decision-id:
     description: 'GateDecision ULID for audit'
     value: ${{ steps.run-diff.outputs.decision-id }}
+  triage-count:
+    description: 'Number of new elements judged not meaningful by triage (0 when triage is off)'
+    value: ${{ steps.run-diff.outputs.triage-count }}
 
 runs:
   using: 'composite'
@@ -72,4 +88,8 @@ runs:
         INPUT_PR_COMMENT: ${{ inputs.pr-comment }}
         INPUT_REPORT_FORMAT: ${{ inputs.report-format }}
         INPUT_FAIL_ON_WARN: ${{ inputs.fail-on-warn }}
+        INPUT_TRIAGE_PROVIDER: ${{ inputs.triage-provider }}
+        INPUT_TRIAGE_BASE_URL: ${{ inputs.triage-base-url }}
+        INPUT_TRIAGE_MODEL: ${{ inputs.triage-model }}
+        INPUT_TRIAGE_API_KEY: ${{ inputs.triage-api-key }}
       run: bash "${{ github.action_path }}/scripts/run-diff.sh"

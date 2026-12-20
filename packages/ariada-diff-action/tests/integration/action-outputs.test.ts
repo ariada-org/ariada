@@ -265,3 +265,75 @@ describe('vercel-dashboard-mock.html fixture', () => {
     }
   });
 });
+
+describe('post-pr-comment triage section', () => {
+  it('lists judged-not-meaningful elements with probabilities and bytes', async () => {
+    const mod = await import('../../scripts/post-pr-comment.mjs');
+    const md = mod.renderPrComment({
+      result: 'pass',
+      counts: { new: 0, pre_existing: 1, resolved: 0 },
+      decision_id: '01HVDEC',
+      recommended_action: 'Gate passed',
+      triage: {
+        provider: 'jev',
+        host: 'api.typesafe.ai',
+        bytesSent: 412,
+        evaluated: 3,
+        judgedNotMeaningful: [
+          { selector: 'img.hero', kind: 'image', text: 'IMG_2031.jpg', probability: 0.1 },
+        ],
+        unevaluated: [{ selector: 'a.x', kind: 'link', reason: 'timeout' }],
+      },
+    });
+    expect(md).toContain('Triage — new elements judged not meaningful');
+    expect(md).toContain('IMG_2031.jpg');
+    expect(md).toContain('0.10');
+    expect(md).toContain('412 bytes sent');
+    expect(md).toContain('1 unevaluated');
+  });
+
+  it('page-controlled text cannot add markup, mentions or links to the comment', async () => {
+    const mod = await import('../../scripts/post-pr-comment.mjs');
+    const md = mod.renderPrComment({
+      result: 'pass',
+      counts: { new: 0, pre_existing: 0, resolved: 0 },
+      decision_id: '01HVDEC',
+      recommended_action: 'Gate passed',
+      triage: {
+        judgedNotMeaningful: [
+          {
+            selector: 'a`b|c',
+            kind: '<b>image</b>',
+            text: '<img src=x onerror=alert(1)> @octocat `code` [click](https://e.example)',
+            probability: 0.2,
+          },
+        ],
+      },
+    });
+    const row = md.split('\n').find((line) => line.includes('0.20'));
+    expect(row).toBeDefined();
+    // The row keeps its four cells: nothing from the page splits the table.
+    const cells = row.split(/(?<!\\)\|/).slice(1, -1).map((cell) => cell.trim());
+    expect(cells).toHaveLength(4);
+    // Every cell that came from the page is exactly one code span. GitHub
+    // renders code literally: no HTML, no @mention, no autolinked URL or
+    // issue number. Entity escaping is not enough — `&#64;` still mentions.
+    for (const cell of cells.slice(0, 3)) {
+      expect(cell).toMatch(/^`[^`]*`$/);
+    }
+    expect(cells[0]).toBe("`a'b\\|c`");
+    expect(cells[1]).toBe('`<b>image</b>`');
+    expect(cells[2]).toBe("`<img src=x onerror=alert(1)> @octocat 'code' [click](https://e.example)`");
+  });
+
+  it('without triage there is no Triage section (output unchanged)', async () => {
+    const mod = await import('../../scripts/post-pr-comment.mjs');
+    const md = mod.renderPrComment({
+      result: 'pass',
+      counts: { new: 0, pre_existing: 1, resolved: 0 },
+      decision_id: '01HVDEC',
+      recommended_action: 'Gate passed',
+    });
+    expect(md).not.toContain('Triage');
+  });
+});

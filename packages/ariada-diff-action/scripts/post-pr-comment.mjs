@@ -49,28 +49,8 @@ export function renderPrComment(decision) {
     decision.recommended_action,
   ];
 
-  // Per-finding table — only when there are new findings with classification
-  if (
-    newCount > 0 &&
-    decision.classification &&
-    decision.classification.new &&
-    decision.classification.new.length > 0
-  ) {
-    lines.push(
-      '',
-      '### New findings (must fix to merge)',
-      '',
-      '| Severity | Rule | WCAG criterion | Occurrences |',
-      '|----------|------|----------------|-------------|',
-    );
-    for (const f of decision.classification.new) {
-      const sev = f.severity ?? 'unknown';
-      const rule = f.ruleId ?? '—';
-      const criterion = f.wcagSc ? `SC ${f.wcagSc}` : '—';
-      const occ = f.occurrences ?? 1;
-      lines.push(`| ${sev} | \`${rule}\` | ${criterion} | ${occ} |`);
-    }
-  }
+  lines.push(...newFindingsLines(newCount, decision.classification));
+  lines.push(...triageLines(decision.triage));
 
   if (decision.report_url) {
     lines.push('', `[Full report &#8594;](${decision.report_url})`);
@@ -79,4 +59,76 @@ export function renderPrComment(decision) {
   lines.push('', `---`, `_Decision ID: \`${decision.decision_id}\` &middot; engine: stub (OSS equality classifier)_`);
 
   return lines.join('\n');
+}
+
+/**
+ * The per-finding table — only when there are new findings with a classification.
+ * @param {number} newCount
+ * @param {Classification | undefined} classification
+ * @returns {string[]}
+ */
+function newFindingsLines(newCount, classification) {
+  const found = classification && classification.new;
+  if (!(newCount > 0 && found && found.length > 0)) return [];
+  const lines = [
+    '',
+    '### New findings (must fix to merge)',
+    '',
+    '| Severity | Rule | WCAG criterion | Occurrences |',
+    '|----------|------|----------------|-------------|',
+  ];
+  for (const f of found) {
+    const sev = f.severity ?? 'unknown';
+    const rule = f.ruleId ?? '—';
+    const criterion = f.wcagSc ? `SC ${f.wcagSc}` : '—';
+    const occ = f.occurrences ?? 1;
+    lines.push(`| ${sev} | \`${rule}\` | ${criterion} | ${occ} |`);
+  }
+  return lines;
+}
+
+/**
+ * Text from the scanned page, prepared to sit inside one code span in a table
+ * cell. GitHub renders code literally — no HTML, no @mention, no autolinked
+ * URL or issue number — which entity escaping alone does not achieve (an
+ * escaped `@` still becomes a mention). Backticks would end the span, so they
+ * become quotes; pipes would end the cell, so they are escaped.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function codeCell(value) {
+  return String(value).replace(/[\r\n]/g, ' ').replace(/`/g, "'").replace(/\|/g, '\\|');
+}
+
+/**
+ * The triage table (elements judged not meaningful) and the one-line triage summary.
+ * @param {any} triage
+ * @returns {string[]}
+ */
+function triageLines(triage) {
+  if (!triage) return [];
+  const lines = [];
+  const judged = triage.judgedNotMeaningful;
+  if (Array.isArray(judged) && judged.length > 0) {
+    lines.push(
+      '',
+      '### Triage — new elements judged not meaningful',
+      '',
+      '| Element | Kind | Text | Probability it describes |',
+      '|---------|------|------|--------------------------|',
+    );
+    for (const entry of judged) {
+      const text = codeCell(String(entry.text ?? '—').replace(/[|\r\n]/g, ' ').slice(0, 80));
+      const probability =
+        typeof entry.probability === 'number' ? entry.probability.toFixed(2) : '—';
+      lines.push(
+        `| \`${codeCell(entry.selector ?? '—')}\` | \`${codeCell(entry.kind ?? '—')}\` | \`${text}\` | ${probability} |`,
+      );
+    }
+  }
+  lines.push(
+    '',
+    `_Triage: provider ${triage.provider ?? '—'} -> ${triage.host ?? '—'}, ${triage.bytesSent ?? 0} bytes sent, ${triage.evaluated ?? 0} evaluated, ${judged?.length ?? 0} not meaningful, ${(triage.unevaluated ?? []).length} unevaluated._`,
+  );
+  return lines;
 }

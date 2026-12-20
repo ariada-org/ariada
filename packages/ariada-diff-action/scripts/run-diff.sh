@@ -101,6 +101,34 @@ emit_output "resolved-count" "$RES_COUNT"
 emit_output "decision-id" "$DECISION_ID"
 emit_output "report-url" "$REPORT_URL"
 
+# Optional semantic triage of NEW alt/link texts (advisory only).
+# Off by default; when off, nothing below runs and decision.json is
+# byte-identical to a triage-less run. A triage failure warns and
+# continues — the gate verdict above is already decided and stands.
+TRIAGE_PROVIDER="${INPUT_TRIAGE_PROVIDER:-none}"
+TRIAGE_COUNT=0
+if [[ "$TRIAGE_PROVIDER" != "none" ]]; then
+  export ARIADA_TRIAGE_API_KEY="${INPUT_TRIAGE_API_KEY:-}"
+  TRIAGE_ARGS=(--head "$HEAD_SCAN" --base "$BASE_SCAN" --provider "$TRIAGE_PROVIDER" --out triage.json)
+  if [[ -n "${INPUT_TRIAGE_BASE_URL:-}" ]]; then
+    TRIAGE_ARGS+=(--base-url "$INPUT_TRIAGE_BASE_URL")
+  fi
+  if [[ -n "${INPUT_TRIAGE_MODEL:-}" ]]; then
+    TRIAGE_ARGS+=(--model "$INPUT_TRIAGE_MODEL")
+  fi
+  set +e
+  ariada diff triage "${TRIAGE_ARGS[@]}"
+  TRIAGE_RC=$?
+  set -e
+  if [[ $TRIAGE_RC -eq 0 && -f triage.json ]]; then
+    node -e "const fs=require('fs'); const d=JSON.parse(fs.readFileSync('decision.json','utf8')); d.triage=JSON.parse(fs.readFileSync('triage.json','utf8')); fs.writeFileSync('decision.json', JSON.stringify(d, null, 2) + '\n')"
+    TRIAGE_COUNT=$(node -e "process.stdout.write(String((JSON.parse(require('fs').readFileSync('triage.json','utf8')).judgedNotMeaningful || []).length))")
+  else
+    echo "::warning::ariada diff triage failed (rc=${TRIAGE_RC}) — PR comment will lack the triage section"
+  fi
+fi
+emit_output "triage-count" "$TRIAGE_COUNT"
+
 # The verdict is read as a closed set, not as "anything that is not the word
 # fail". An empty or unrecognised answer is an answer nobody can act on, and a
 # gate exists to stop things: not understanding what it was told is a reason to
