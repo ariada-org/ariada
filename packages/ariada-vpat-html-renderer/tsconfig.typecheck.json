@@ -8,5 +8,11 @@
     "composite": false,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.json", "tests/**/*.ts", "vitest.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.json",
+    "tests/**/*.ts",
+    "vitest.config.ts",
+    "vitest.axe.config.ts"
+  ]
 }

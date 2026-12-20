@@ -26,7 +26,7 @@ HTML document suitable for:
 | Runtime deps      | none — pure string templating                                        |
 | Node engines      | `>= 22`                                                              |
 | REUSE-compliant   | yes — `REUSE.toml` + per-file SPDX headers                           |
-| Self-audit (axe)  | 0 critical, 0 serious WCAG 2.2 AA violations (axe-core 4.11)         |
+| Self-audit (axe)  | 0 critical, 0 serious WCAG 2.2 AA violations (axe-core 4.13)         |
 | Schema pinned to  | VPAT 2.5 INT (`schemaVersion: "2.5"`)                                |
 
 ## Why HTML and not PDF / DOCX
@@ -133,7 +133,7 @@ The rendered HTML:
 
 - opens correctly without network access (offline-friendly for procurement
   laptops);
-- self-passes axe-core 4.11 WCAG 2.2 AA scans (zero critical / serious
+- self-passes axe-core 4.13 WCAG 2.2 AA scans (zero critical / serious
   violations across 45+ rules);
 - exposes stable anchors (`#wcag-1-1-1`, …) for citation in audit memos;
 - carries a `@media print` stylesheet so Ctrl+P (or Chromium
@@ -185,6 +185,8 @@ tests/
 pnpm install
 pnpm -F @ariada-org/vpat-html-renderer build
 pnpm -F @ariada-org/vpat-html-renderer test
+# axe-core smoke run over the rendered HTML (separate, opt-in):
+pnpm -F @ariada-org/vpat-html-renderer test:axe
 pnpm -F @ariada-org/vpat-html-renderer typecheck
 ```
 
