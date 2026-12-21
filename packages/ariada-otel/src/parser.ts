@@ -189,10 +189,8 @@ function readExitCode(value: unknown, path: string): 0 | 1 {
 /**
  * Every impact bucket in the summary matches what the findings actually hold.
  *
- * Kept out of the parse below rather than inlined there: a loop with a test
- * inside it costs more to read than the same loop standing alone, and the
- * cognitive-complexity limit counts that cost: inlined, the parse scored
- * twenty-two against the fifteen allowed.
+ * Kept as a separate function rather than inlined: a loop with an assertion
+ * inside it is harder to read than the loop alone.
  */
 function checkImpactCounts(summary: AriadaCliSummary, findings: readonly AriadaCliFinding[]): void {
     const actualByImpact = countImpacts(findings);
