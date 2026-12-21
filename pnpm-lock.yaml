@@ -189,10 +189,10 @@ importers:
         version: 0.9.12(@emnapi/runtime@1.11.1)(prettier@3.10.1)(typescript@5.9.3)
       '@axe-core/playwright':
         specifier: ^4.10.1
-        version: 4.14.1(playwright-core@1.65.0)
+        version: 4.14.1(playwright-core@1.66.1)
       '@playwright/test':
         specifier: ^1.49.1
-        version: 1.65.0
+        version: 1.66.1
       '@types/node':
         specifier: ^22.10.5
         version: 22.20.8
@@ -364,13 +364,13 @@ importers:
         version: 9.39.4(jiti@2.7.0)(supports-color@10.2.2)
       next:
         specifier: ^16.2.10
-        version: 16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
+        version: 16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
       nextra:
         specifier: ^4.6.1
-        version: 4.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3)
+        version: 4.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3)
       nextra-theme-docs:
         specifier: ^4.6.1
-        version: 4.6.1(@types/react@19.2.18)(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(nextra@4.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.6.0(react@19.3.1))
+        version: 4.6.1(@types/react@19.2.18)(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(nextra@4.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.6.0(react@19.3.1))
       react:
         specifier: ^19.2.5
         version: 19.3.1
@@ -416,7 +416,7 @@ importers:
         version: 22.20.8
       playwright:
         specifier: ^1.57.0
-        version: 1.65.0
+        version: 1.66.1
       rimraf:
         specifier: ^6.0.1
         version: 6.1.4
@@ -1116,10 +1116,10 @@ importers:
     devDependencies:
       '@axe-core/playwright':
         specifier: ^4.11.2
-        version: 4.14.1(playwright-core@1.65.0)
+        version: 4.14.1(playwright-core@1.66.1)
       '@playwright/test':
         specifier: ^1.60.0
-        version: 1.65.0
+        version: 1.66.1
       '@types/chrome':
         specifier: ^0.3.0
         version: 0.3.10
@@ -1684,7 +1684,7 @@ importers:
     devDependencies:
       '@playwright/test':
         specifier: ^1.60.0
-        version: 1.65.0
+        version: 1.66.1
       '@types/node':
         specifier: ^22.10.2
         version: 22.20.8
@@ -1882,7 +1882,7 @@ importers:
         version: 22.20.8
       playwright:
         specifier: ^1.49.1
-        version: 1.65.0
+        version: 1.66.1
       rimraf:
         specifier: ^6.0.1
         version: 6.1.4
@@ -1904,7 +1904,7 @@ importers:
         version: link:../ariada-test-fixtures
       '@playwright/test':
         specifier: ^1.60.0
-        version: 1.65.0
+        version: 1.66.1
       '@types/node':
         specifier: ^22.10.2
         version: 22.20.8
@@ -1916,7 +1916,7 @@ importers:
         version: 21.0.4
       playwright:
         specifier: ^1.60.0
-        version: 1.65.0
+        version: 1.66.1
       rimraf:
         specifier: ^6.0.1
         version: 6.1.4
@@ -1965,13 +1965,13 @@ importers:
         version: link:../url-guard
       '@axe-core/playwright':
         specifier: ^4.10.1
-        version: 4.14.1(playwright-core@1.65.0)
+        version: 4.14.1(playwright-core@1.66.1)
       pino:
         specifier: ^9.5.0
         version: 9.14.0
       playwright:
         specifier: ^1.49.0
-        version: 1.65.0
+        version: 1.66.1
       ulid:
         specifier: ^2.3.0
         version: 2.4.0
@@ -1981,7 +1981,7 @@ importers:
         version: link:../ariada-test-fixtures
       '@playwright/test':
         specifier: ^1.60.0
-        version: 1.65.0
+        version: 1.66.1
       '@types/node':
         specifier: ^22.10.2
         version: 22.20.8
@@ -2115,7 +2115,7 @@ importers:
     devDependencies:
       '@playwright/test':
         specifier: ^1.49.0
-        version: 1.65.0
+        version: 1.66.1
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.8
@@ -2137,7 +2137,7 @@ importers:
     devDependencies:
       playwright:
         specifier: ^1.60.0
-        version: 1.65.0
+        version: 1.66.1
       rimraf:
         specifier: ^6.0.1
         version: 6.1.4
@@ -2258,7 +2258,7 @@ importers:
         version: link:../ariada-test-fixtures
       '@playwright/test':
         specifier: ^1.60.0
-        version: 1.65.0
+        version: 1.66.1
       '@types/node':
         specifier: ^22.10.2
         version: 22.20.8
@@ -2270,7 +2270,7 @@ importers:
         version: 21.0.4
       playwright:
         specifier: ^1.60.0
-        version: 1.65.0
+        version: 1.66.1
       rimraf:
         specifier: ^6.0.1
         version: 6.1.4
@@ -2353,10 +2353,10 @@ importers:
         version: link:../ariada-test-fixtures
       '@axe-core/playwright':
         specifier: ^4.11.3
-        version: 4.14.1(playwright-core@1.65.0)
+        version: 4.14.1(playwright-core@1.66.1)
       '@playwright/test':
         specifier: ^1.60.0
-        version: 1.65.0
+        version: 1.66.1
       '@stryker-mutator/core':
         specifier: ^10.0.0
         version: 10.1.1(@types/node@22.20.8)(supports-color@10.2.2)
@@ -6383,8 +6383,8 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  '@playwright/test@1.65.0':
-    resolution: {integrity: sha512-iGURLGuKDLakSEl7Pgfv8h7f+XLT+V861Wfhz0zlEl5nyFuKUopdkFBPKqTllTUp06aOwPuH8iuUEb3yp3MpbQ==}
+  '@playwright/test@1.66.1':
+    resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -14457,6 +14457,11 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   playwright@1.60.0:
     resolution: {integrity: sha512-hheHdokM8cdqCb0lcE3s+zT4t4W+vvjpGxsZlDnikarzx8tSzMebh3UiFtgqwFwnTnjYQcsyMF8ei2mCO/tpeA==}
     engines: {node: '>=18'}
@@ -14464,6 +14469,11 @@ packages:
 
   playwright@1.65.0:
     resolution: {integrity: sha512-F3AMWcR44qMBt4kq+6Kb6mX7bjGXshktKFOPULd7reED6ZJWevjbNRqysP7q+AATE9kdPEZBibex1BYsvpVoeA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -18454,10 +18464,10 @@ snapshots:
       axe-core: 4.12.1
       playwright-core: 1.65.0
 
-  '@axe-core/playwright@4.14.1(playwright-core@1.65.0)':
+  '@axe-core/playwright@4.14.1(playwright-core@1.66.1)':
     dependencies:
       axe-core: 4.14.1
-      playwright-core: 1.65.0
+      playwright-core: 1.66.1
 
   '@azu/format-text@1.0.2': {}
 
@@ -22598,9 +22608,9 @@ snapshots:
     dependencies:
       playwright: 1.60.0
 
-  '@playwright/test@1.65.0':
+  '@playwright/test@1.66.1':
     dependencies:
-      playwright: 1.65.0
+      playwright: 1.66.1
 
   '@pnpm/config.env-replace@1.1.0': {}
 
@@ -31857,7 +31867,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2):
+  next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2):
     dependencies:
       '@next/env': 16.4.6
       '@swc/helpers': 0.5.23
@@ -31877,7 +31887,7 @@ snapshots:
       '@next/swc-win32-arm64-msvc': 16.4.6
       '@next/swc-win32-x64-msvc': 16.4.6
       '@opentelemetry/api': 1.10.0
-      '@playwright/test': 1.65.0
+      '@playwright/test': 1.66.1
       sass: 1.108.2
       sharp: 0.35.5(@types/node@22.20.8)
     transitivePeerDependencies:
@@ -31885,13 +31895,13 @@ snapshots:
       - '@types/node'
       - babel-plugin-macros
 
-  nextra-theme-docs@4.6.1(@types/react@19.2.18)(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(nextra@4.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.6.0(react@19.3.1)):
+  nextra-theme-docs@4.6.1(@types/react@19.2.18)(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(nextra@4.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.6.0(react@19.3.1)):
     dependencies:
       '@headlessui/react': 2.2.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       clsx: 2.1.1
-      next: 16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
+      next: 16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
       next-themes: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      nextra: 4.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3)
+      nextra: 4.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3)
       react: 19.3.1
       react-compiler-runtime: 19.1.0-rc.3(react@19.3.1)
       react-dom: 19.3.1(react@19.3.1)
@@ -31903,7 +31913,7 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  nextra@4.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3):
+  nextra@4.6.1(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3):
     dependencies:
       '@formatjs/intl-localematcher': 0.6.2
       '@headlessui/react': 2.2.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -31924,7 +31934,7 @@ snapshots:
       mdast-util-gfm: 3.1.0(supports-color@10.2.2)
       mdast-util-to-hast: 13.2.1
       negotiator: 1.0.0
-      next: 16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
+      next: 16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
       react: 19.3.1
       react-compiler-runtime: 19.1.0-rc.3(react@19.3.1)
       react-dom: 19.3.1(react@19.3.1)
@@ -32737,6 +32747,8 @@ snapshots:
 
   playwright-core@1.65.0: {}
 
+  playwright-core@1.66.1: {}
+
   playwright@1.60.0:
     dependencies:
       playwright-core: 1.60.0
@@ -32746,6 +32758,10 @@ snapshots:
   playwright@1.65.0:
     dependencies:
       playwright-core: 1.65.0
+
+  playwright@1.66.1:
+    dependencies:
+      playwright-core: 1.66.1
 
   pluralize@2.0.0: {}
 
