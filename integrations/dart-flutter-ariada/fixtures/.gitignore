@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Alexander Brichkin (Agonist Development AB)
+# SPDX-License-Identifier: EUPL-1.2
+#
+# The fixtures stand in for `flutter build web` output, so they live under
+# `build/web` on purpose. The repository-wide `build/` rule would otherwise drop
+# them from any tree that adds files with `git add`, and the runner test then
+# fails on a missing directory rather than on what it checks.
+!*/build/
