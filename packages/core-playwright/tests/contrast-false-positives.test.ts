@@ -61,7 +61,11 @@ async function contrastFindings(html: string) {
   return (snap.axeFindings ?? []).filter((f) => f.ruleId === COLOR_CONTRAST_RULE_ID);
 }
 
-describe('contrast pass: no false serious findings', () => {
+// The first scan in a fresh Chromium also loads the rule engine and samples
+// pixels for the first time. That takes about a second here and has passed five
+// seconds on a busy shared runner, so the default limit measured the machine,
+// not the contrast pass.
+describe('contrast pass: no false serious findings', { timeout: 30_000 }, () => {
   it('reports nothing serious for hidden, inert, text-less and background-ambiguous elements', async () => {
     const findings = await contrastFindings(FALSE_POSITIVES);
     const serious = findings.filter((f) => f.severity === 'serious' || f.severity === 'critical');
