@@ -27,6 +27,16 @@ concurrency:
 jobs:
   analyze:
     name: Analyze ${{ matrix.language }}
+    # Only where the results have somewhere to go. Code scanning is not enabled
+    # on a private repository without Advanced Security, and the analysis step
+    # fails at its upload — after doing all the work. Findings that cannot be
+    # filed have no reader, so the run was cost without product, and its failure
+    # was a red mark nobody could resolve.
+    #
+    # Skipped rather than tolerated, for the same reason as the dependency review
+    # beside it: a tolerated step still reports failure every time, and a check
+    # that always fails here teaches the reader to skip the ones next to it.
+    if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-22.04
     permissions:
       actions: read
@@ -44,7 +54,7 @@ jobs:
           persist-credentials: false
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@4e828ff8d448a8a6e532957b1811f387a63867e8 # v3.29.0
+        uses: github/codeql-action/init@4e828ff8d448a8a6e532957b1811f387a63867e8 # v3.29.4
         with:
           languages: ${{ matrix.language }}
           config-file: ./.github/codeql/codeql-config.yml
@@ -53,9 +63,9 @@ jobs:
           queries: security-extended,security-and-quality
 
       - name: Autobuild
-        uses: github/codeql-action/autobuild@4e828ff8d448a8a6e532957b1811f387a63867e8 # v3.29.0
+        uses: github/codeql-action/autobuild@4e828ff8d448a8a6e532957b1811f387a63867e8 # v3.29.4
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@4e828ff8d448a8a6e532957b1811f387a63867e8 # v3.29.0
+        uses: github/codeql-action/analyze@4e828ff8d448a8a6e532957b1811f387a63867e8 # v3.29.4
         with:
           category: '/language:${{ matrix.language }}'
