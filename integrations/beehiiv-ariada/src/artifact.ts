@@ -4,8 +4,10 @@
 // Recovered from `dist/artifact.js` and `dist/artifact.d.ts`. The source this
 // was built from was never committed; the compiled output is `tsc` with the
 // types stripped, so the shapes come back from the declaration file and the
-// bodies are the compiled ones. Checked with
-// the rebuild check.
+// bodies are the compiled ones.
+//
+// It is no longer held by the comparison with that output; its guarantee is
+// behavioural — tests of what it does, not of how it reads.
 //
 // THIS FILE DISTRUSTS A FILE OUR OWN SCANNER WROTE, AND GOES FURTHER THAN MOST:
 // it does not merely check that the fields are present and of the right type, it

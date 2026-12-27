@@ -4,8 +4,10 @@
 // Recovered from `dist/changesets.js` and `dist/changesets.d.ts`. The source
 // this was built from was never committed; the compiled output is `tsc` with the
 // types stripped, so the shapes come back from the declaration file and the body
-// is the compiled one. Checked with
-// the rebuild check.
+// is the compiled one.
+//
+// It is no longer held by the comparison with that output; its guarantee is
+// behavioural — tests of what it does, not of how it reads.
 //
 // A pending change note is a markdown file with front matter, and the front
 // matter is what is checked — not the file name. The directory also holds a

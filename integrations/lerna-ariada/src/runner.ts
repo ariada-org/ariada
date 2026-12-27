@@ -4,8 +4,10 @@
 // Recovered from `dist/runner.js` and `dist/runner.d.ts`. The source this was
 // built from was never committed; the compiled output is `tsc` with the types
 // stripped, so the shapes come back from the declaration file and the bodies
-// are the compiled ones. Checked with
-// the rebuild check.
+// are the compiled ones.
+//
+// It is no longer held by the comparison with that output; its guarantee is
+// behavioural — tests of what it does, not of how it reads.
 //
 // A PACKAGE'S REPORT DIRECTORY IS ITS NAME PLUS A HASH OF ITS NAME. The readable
 // half is for a person looking at the directory; the hash is because two package

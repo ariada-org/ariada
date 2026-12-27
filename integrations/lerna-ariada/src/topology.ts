@@ -4,8 +4,10 @@
 // Recovered from `dist/topology.js` and `dist/topology.d.ts`. The source this
 // was built from was never committed; the compiled output is `tsc` with the
 // types stripped, so the shapes come back from the declaration file and the
-// bodies are the compiled ones. Checked with
-// the rebuild check.
+// bodies are the compiled ones.
+//
+// It is no longer held by the comparison with that output; its guarantee is
+// behavioural — tests of what it does, not of how it reads.
 //
 // WHERE THE PACKAGE GLOBS COME FROM, AND WHY THREE PLACES. A workspace may
 // declare them in its own configuration, or in the root manifest as a list, or

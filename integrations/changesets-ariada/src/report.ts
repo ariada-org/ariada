@@ -4,8 +4,10 @@
 // Recovered from `dist/report.js` and `dist/report.d.ts`. The source this was
 // built from was never committed; the compiled output is `tsc` with the types
 // stripped, so the shapes come back from the declaration file and the bodies
-// are the compiled ones. Checked with
-// the rebuild check.
+// are the compiled ones.
+//
+// It is no longer held by the comparison with that output; its guarantee is
+// behavioural — tests of what it does, not of how it reads.
 //
 // THIS DOES NOT TRUST THE SCANNER'S SUMMARY; IT RECOUNTS AND COMPARES. The
 // findings are parsed, counted by severity, and the counts are checked against
