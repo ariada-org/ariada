@@ -19,6 +19,10 @@
  * it.
  */
 
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import js from '@eslint/js';
 import vitest from '@vitest/eslint-plugin';
 import importPlugin from 'eslint-plugin-import';
@@ -29,6 +33,18 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import unicorn from 'eslint-plugin-unicorn';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+
+// Local-only ignores (directories that exist in a working copy but are not
+// published: patents/, research/, product/landing/, test-result trees) live
+// in eslint.local.ignores.json — gitignored, read only when present. The
+// shared list below names only what the published tree contains or what
+// matches in any checkout (**/dist/** and friends); a reader of the
+// published config should meet no directory they cannot find (issue #1038).
+const localIgnoresPath = join(dirname(fileURLToPath(import.meta.url)), 'eslint.local.ignores.json');
+/** @type {string[]} */
+const localIgnores = existsSync(localIgnoresPath)
+  ? JSON.parse(readFileSync(localIgnoresPath, 'utf8'))
+  : [];
 
 export default tseslint.config(
   {
@@ -43,24 +59,15 @@ export default tseslint.config(
       '**/.vercel/**',
       '**/.output/**',
       '**/.stryker-tmp/**',
-      '.claude/worktrees/**',
       '**/playwright-report/**',
       '**/test-results/**',
       '**/blob-report/**',
       '**/*.d.ts',
-      'packages/test-fixtures/fixtures/**',
       'packages/ariada-test-fixtures/fixtures/**',
-      'tests/acceptance/results/**',
-      'tests/production-smoke/**',
-      'product/landing/**',
-      'research/**',
-      'patentomania/**',
-      'patents/**',
-      'AutoPatent/**',
-      'pqai/**',
       '**/reports/mutation/**',
       '**/bundle.min.js',
       '**/bundle.meta.json',
+      ...localIgnores,
     ],
   },
   js.configs.recommended,
@@ -371,6 +378,9 @@ export default tseslint.config(
       // to keep readable — so they are declared rather than ignored, which would
       // also hide any fixture we do execute.
       'integrations/*/fixtures/**/*.js',
+      // The site's consent script runs in the page on load: browser globals
+      // are its runtime, same as the overlay painters above.
+      'apps/ariada-org/public/**/*.js',
     ],
     languageOptions: {
       globals: {
@@ -381,6 +391,7 @@ export default tseslint.config(
         getComputedStyle: 'readonly',
         MutationObserver: 'readonly',
         ResizeObserver: 'readonly',
+        navigator: 'readonly',
         URL: 'readonly',
         fetch: 'readonly',
       },
@@ -472,6 +483,16 @@ export default tseslint.config(
       'import/order': 'off',
       'sonarjs/cognitive-complexity': 'off',
       'sonarjs/no-duplicate-string': 'off',
+    },
+  },
+
+  // Recovered source (issue #481): import order is the archive's order, and
+  // reordering it breaks the token identity with dist/ that the recovery
+  // verifier holds. Off for this directory only, named rather than hidden.
+  {
+    files: ['integrations/campaignmonitor-ariada/src/**/*.ts', 'integrations/electron-ariada/src/**/*.ts', 'integrations/expo-ariada/src/**/*.ts', 'integrations/cordova-ariada/src/**/*.ts', 'integrations/do-app-platform-ariada/src/**/*.ts', 'integrations/kit-ariada/src/**/*.ts', 'integrations/klaviyo-ariada/src/**/*.ts', 'integrations/medusa-ariada/src/**/*.ts', 'integrations/notion-ariada/src/**/*.ts', 'integrations/pa11y-adapter-ariada/src/**/*.ts', 'integrations/render-ariada/src/**/*.ts', 'integrations/quasar-ariada/src/**/*.ts'],
+    rules: {
+      'import/order': 'off',
     },
   },
 
